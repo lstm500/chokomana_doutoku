@@ -1055,6 +1055,149 @@ function show(id){resetMic();['scene','observe','dialog','done'].forEach(k=>el(k
  if(id==='dialog')el('scene').hidden=false;
  el('scene').classList.toggle('reading',id==='dialog');
  stop()}
+// Only authored prompts are rendered as HTML. Children's words stay local.
+let baseQuestions=[], previousAnswers=[];
+const perspectives=[
+ '車輪(しゃりん)に手(て)を伸(の)ばした子(こ)は、こうたくんに何(なに)をしてあげたいのかな？',
+ '二人組(ふたりぐみ)に入(はい)っていない子(こ)は、どうやって遊(あそ)びたいかな？',
+ '花(はな)を渡(わた)す役(やく)が、れんくんにとって大切(たいせつ)なのはなぜかな？',
+ 'お城(しろ)を残(のこ)したい子(こ)と、掃除(そうじ)を始(はじ)めたい子(こ)。それぞれ何(なに)が気(き)になるかな？',
+ '本(ほん)を読(よ)んでいる二人(ふたり)には、待(ま)っている君(きみ)がどう見(み)えているかな？',
+ '太鼓(たいこ)の音(おと)は、耳(みみ)を押(お)さえた子(こ)にはどう聞(き)こえたかな？',
+ '遊(あそ)びに誘(さそ)った子(こ)は、先(さき)の約束(やくそく)を知(し)っているかな？',
+ 'けんくんとみおさんは、どうして絵(え)を真(ま)ん中(なか)に貼(は)りたいのかな？',
+ '同(おな)じゴールでも、りくくんとなおくんの気持(きも)ちはどう違(ちが)うかな？',
+ 'はなちゃんは、君(きみ)に人参(にんじん)のどこを見(み)せたかったのかな？',
+ '黄色(きいろ)い帽子(ぼうし)の子(こ)は、崩(くず)れたお城(しろ)を見(み)て何(なに)を思(おも)ったかな？',
+ '机(つくえ)の二人(ふたり)は、立(た)っているゆいちゃんに気付(きづ)いているかな？',
+ '縄(なわ)を回(まわ)す子(こ)は、いつ跳(と)べると思(おも)っているかな？',
+ '小(ちい)さな花(はな)を描(か)いた子(こ)は、どこに飾(かざ)りたいかな？',
+ '準備(じゅんび)をしたかった子(こ)には、何(なに)が楽(たの)しみだったのかな？',
+ '後(うし)ろを歩(ある)く子(こ)から、前(まえ)の友達(ともだち)はどう見(み)えるかな？',
+ '小(ちい)さな芽(め)を育(そだ)てた子(こ)は、何(なに)を見(み)てほしいかな？',
+ '舞台(ぶたい)の裏(うら)にいる子(こ)には、拍手(はくしゅ)がどう聞(き)こえるかな？',
+ '空(から)の鍋(なべ)を見(み)た当番(とうばん)の子(こ)と、右(みぎ)の席(せき)の子(こ)は、それぞれ何(なに)を思(おも)ったかな？',
+ '木(き)の下(した)の子(こ)は、写真(しゃしん)に入(はい)りたいかどうか、どうしたら分(わ)かるかな？',
+ '走(はし)る準備(じゅんび)をして待(ま)つ間(あいだ)、どんな気持(きも)ちだったかな？',
+ '水(みず)やりを楽(たの)しみにしていたら、もう終(お)わっていた。どんな気持(きも)ちかな？',
+ '絵(え)を描(か)いた子(こ)には、何(なに)が一番(いちばん)うれしいかな？',
+ '鶴(つる)を折(お)った子(こ)と直(なお)している子(こ)は、同(おな)じことを望(のぞ)んでいるかな？',
+ '青(あお)いフードの子(こ)は、二人(ふたり)とどう帰(かえ)りたいかな？',
+ '背(せ)の低(ひく)い子(こ)から、本(ほん)はどう見(み)えるかな？',
+ '奥(おく)の子(こ)は、どの辺(へん)からウサギを見(み)たいかな？',
+ '窓際(まどぎわ)の子(こ)が今(いま)したいことは、どうしたら分(わ)かるかな？',
+ '虹(にじ)を描(か)いた子(こ)と消(け)している子(こ)は、それぞれ何(なに)を考(かんが)えているかな？',
+ '最後(さいご)のピースを持(も)つ子(こ)は、君(きみ)の楽(たの)しみに気付(きづ)いていたかな？',
+ '選(えら)ばれた子(こ)にも、心配(しんぱい)なことはあるかな？',
+ '家(いえ)を作(つく)りたい子(こ)は、どんな町(まち)にしたかったのかな？',
+ 'どんぐりを並(なら)べた子(こ)には、どんな並(なら)べ方(かた)が大切(たいせつ)だったのかな？',
+ 'お客(きゃく)さんを待(ま)つ子(こ)は、何(なに)を試(ため)したいかな？',
+ '最後(さいご)の順番(じゅんばん)の子(こ)は、どこを読(よ)みたかったのかな？',
+ '電車(でんしゃ)の中(なか)の子(こ)から、花束(はなたば)の子(こ)はどう見(み)えるかな？',
+ '手(て)を挙(あ)げなくても、伝(つた)えたいことがあるとしたら、どうしたら話(はな)しやすいかな？',
+ '雪(ゆき)だるまをそのまま残(のこ)したい子(こ)は、どこが好(す)きなのかな？',
+ '後(あと)から来(き)た子(こ)は、どこで食(た)べたいかな？',
+ 'メダルをもらった子(こ)は、友達(ともだち)に何(なに)を伝(つた)えたいかな？',
+ '文章(ぶんしょう)を書(か)く子(こ)は、どこまで自分(じぶん)でやりたいかな？',
+ '女(おんな)の子(こ)は、どんな気持(きも)ちで靴(くつ)のひもに手(て)を伸(の)ばしたのかな？'
+];
+const feelings=[
+ [/困|こまっ/,'困(こま)っている'],[/悲し|かなし/,'悲(かな)しそう'],[/寂し|淋し|さびし|さみし/,'寂(さび)しそう'],
+ [/つまらな|退屈/,'つまらなそう'],[/嬉し|うれし/,'うれしそう'],[/怒っ|おこっ/,'怒(おこ)っている'],
+ [/楽し|たのし/,'楽(たの)しそう'],[/悔し|くやし/,'悔(くや)しそう'],[/不安|心配|しんぱい/,'心配(しんぱい)そう']
+];
+const boy='男(おとこ)の子(こ)', girl='女(おんな)の子(こ)';
+const help=/手伝|てつだ|助け|たすけ|結ん|むすん|直して|なおして/;
+const own=/自分で|じぶんで|一人で|ひとりで/;
+const askFirst=/聞い|聞く|きいて|きく|尋ね|確かめ|たしかめ|いいか|いい[？?]/;
+function followUp(n){
+ const last=answers[n-1].normalize('NFKC').replace(/\s/g,'');
+ const context=answers.slice(0,n).join('。').replace(/\s/g,'');
+ const shoes=index===41;
+ const multiple=/二人|2人|ふたり|みんな|みんなで|たち|達が/.test(last)||
+   (/男の子|おとこのこ/.test(last)&&/女の子|おんなのこ/.test(last));
+ const feeling=feelings.find(([pattern])=>pattern.test(last))?.[1];
+ const evidence=/眉|まゆ|口元|顔が|目が|下を向|うつむ|からだと思|のでそう/.test(last);
+ const uncertain=/分から|わから|わかんない|知らない/.test(last);
+ const negative=/ない|なく|違う|じゃな|なさそう/.test(last);
+ const perspective=perspectives[index];
+ if(!last && !shoes && !baseQuestions[n].includes('その こが') && !baseQuestions[n].includes('いわれたくない ことばも'))return baseQuestions[n];
+ if(n===1){
+  if(shoes&&/男の子|おとこのこ/.test(last)&&/困|こまっ/.test(last)&&!negative&&!evidence&& !multiple)
+   return boy+'が困(こま)っていると思(おも)ったのは、どこを見(み)たから？';
+  if(uncertain)return '絵(え)の中(なか)で、最初(さいしょ)に目(め)に入(はい)ったのはどこ？';
+  if(multiple)return '一人(ひとり)ずつ見(み)てみよう。誰(だれ)のどんな様子(ようす)が気(き)になった？';
+  if(feeling&&!negative)return '顔(かお)や手(て)のどこを見(み)て、そう思(おも)ったの？';
+  if(help.test(last))return '手伝(てつだ)ってもらう方(ほう)はどんな顔(かお)をしていた？';
+  if(index===0||index>=3&&index<=11)return '誰(だれ)のどんな様子(ようす)が気(き)になった？';
+ }
+ if(n===2){
+  if(uncertain||!last)return '顔(かお)と手(て)を見(み)てみよう。何(なに)か気付(きづ)いた？';
+  if(shoes){
+   const roles=[...last.matchAll(/男の子|おとこのこ|女の子|おんなのこ/g)];
+   const match=last.match(/困|こまっ/);
+   const who=match&&roles.filter(r=>r.index<match.index).pop();
+   if(who&&!questions[1].includes('困')&&!negative&&!evidence&&!/の靴|のくつ/.test(last.slice(who.index,match.index)))
+    return (/男|おとこ/.test(who[0])?boy:girl)+'が困(こま)っていると思(おも)ったのは、どこを見(み)たから？';
+   if(own.test(last))return boy+'が自分(じぶん)でやりたいかどうか、どうやって確(たし)かめる？';
+   if(/結|むす|ひも|紐|手伝/.test(last)&&!feeling)return perspective;
+   if(evidence&&questions[1].includes('困'))return perspective;
+   if(evidence)return boy+'は、今(いま)どうしたいのかな？';
+  }
+  if(feeling&&!negative&&!evidence)return '「'+feeling+'」と思(おも)ったのは、誰(だれ)のどんな様子(ようす)から？';
+  if(multiple)return '気(き)になった子(こ)たちの気持(きも)ちに、どんな違(ちが)いがありそう？';
+  if(evidence)return '表情(ひょうじょう)から、どんな気持(きも)ちが伝(つた)わってきた？';
+  if(help.test(last))return '手伝(てつだ)ってもらう方(ほう)は、どうしたかったのかな？';
+  return '今(いま)の話(はなし)で、君(きみ)が一番(いちばん)気(き)になったのはどうして？';
+ }
+ if(n===3){
+  if(shoes){
+   if(questions[2]===perspective||/女の子|おんなのこ/.test(last))
+    return boy+'は、靴(くつ)のひもを結(むす)んでもらって、どう感(かん)じるかな？';
+   return perspective;
+  }
+  if(uncertain)return '絵(え)の中(なか)の誰(だれ)に、何(なに)を聞(き)いてみたい？';
+  if(askFirst.test(last))return 'どんな聞(き)き方(かた)なら、相手(あいて)は本当(ほんとう)の気持(きも)ちを話(はな)しやすいかな？';
+  if(own.test(last))return '自分(じぶん)でやりたい気持(きも)ちを大切(たいせつ)にするには、どうしたらいい？';
+  return perspective;
+ }
+ if(shoes&&n===4){
+  if(own.test(last))return girl+'に、'+boy+'のやりたいことをどう伝(つた)えたらいいかな？';
+  if(questions[3]===perspective)return boy+'は、どこまで手伝(てつだ)ってほしいかな？';
+  return '二人(ふたり)の望(のぞ)んでいることが違(ちが)ったら、どうしたら分(わ)かるかな？';
+ }
+ if(n===4&&questions.length===5){
+  if(askFirst.test(last))return '思(おも)っていたのと違(ちが)う返事(へんじ)が来(き)たら、どうする？';
+  if(help.test(last)&&!negative)return '手伝(てつだ)ってほしいかどうか、どうやって確(たし)かめる？';
+  return '君(きみ)が一緒(いっしょ)にいたら、何(なに)をする？どうして？';
+ }
+ if(n===5&&questions.length===7){
+  if(askFirst.test(last))return 'どんな返事(へんじ)が返(かえ)ってきそう？';
+  if(own.test(last)||/待つ|待っ|見守|まって/.test(last))return 'どんな様子(ようす)が見(み)えたら、そばで待(ま)つのをやめて声(こえ)を掛(か)ける？';
+  if(help.test(last)&&!negative)return '手伝(てつだ)う前(まえ)に、相手(あいて)がどうしたいか、どうやって確(たし)かめる？';
+  if(shoes)return '君(きみ)なら二人(ふたり)のそばで、まず何(なに)をする？';
+ }
+ if(shoes&&n===6){
+  if(own.test(context)||/待つ|待っ|見守/.test(last))return boy+'が「ここだけ手伝(てつだ)って」と言(い)ったら、君(きみ)はどうする？';
+  return boy+'が「もう一回(いっかい)、自分(じぶん)で結(むす)びたい」と言(い)ったら、君(きみ)はどうする？';
+ }
+ return baseQuestions[n];
+}
+function advance(){
+ const next=step+1;
+ if(previousAnswers[step]!==answers[step]){
+  previousAnswers[step]=answers[step];
+  for(let i=next;i<questions.length;i++){
+   questions[i]=baseQuestions[i];
+   answers[i]='';
+   previousAnswers[i]=undefined;
+  }
+  questions[next]=followUp(next);
+ }
+ step=next;
+ ask();
+}
+
 function ask(){log('prompt',step);show('dialog');
  intro.hidden=step===0;
  el('back').innerHTML=step===0?'ヒントへ':'<ruby>戻<rt>もど</rt></ruby>る';
@@ -1071,7 +1214,7 @@ el('reflect').onclick=()=>{if(observed.size){step=0;ask()}};
 answerBox.oninput=()=>{answers[step]=answerBox.value;fitAnswer()};
 el('back').onclick=()=>{if(step===0)explore();else if(step>0){step--;ask()}};
 
-el('next').onclick=()=>{if(finished)return;if(step<questions.length-1){step++;ask()}else{show('done');finish();const review=el('review');
+el('next').onclick=()=>{if(finished)return;if(step<questions.length-1){advance()}else{show('done');finish();const review=el('review');
 review.replaceChildren();
 answers.forEach((answer,i)=>{
  if(!answer)return;
@@ -1112,6 +1255,8 @@ function openScene(nextIndex){
  picture.alt='ともだちの ようす';
  intro.innerHTML=written(name+'は、'+relation);
  questions=['この えは、どんな えだと おもう？', ...(scenes[index][4] || originalQuestions.map(q=>q.replace('こうたくん',name)))];
+ baseQuestions=questions.slice();
+ previousAnswers=[];
  answers=questions.map(()=>'');
  clues=points;
  draw();
