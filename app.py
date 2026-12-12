@@ -8,7 +8,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 st.set_page_config(page_title="こんなとき、何て言う？", layout="wide", initial_sidebar_state="collapsed")
-st.markdown("<style>header {display:none} .block-container {padding:0!important}</style>", unsafe_allow_html=True)
+st.markdown("<style>.block-container {padding:calc(4rem + env(safe-area-inset-top, 0px)) 0 0!important}</style>", unsafe_allow_html=True)
 try:
     settings = st.secrets.get("supabase", {})
 except FileNotFoundError:
@@ -52,10 +52,9 @@ page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="view
 body{background:#fffaf0}
 #home{max-width:650px;margin:auto;padding:20px}
 h1{font-size:clamp(23px,5vw,35px);margin:4px 0 12px;color:#284b40}
-.level{display:flex;align-items:center;text-align:left;gap:16px;background:white;color:#304238;width:100%;margin:7px 0;padding:0;overflow:hidden;border:1px solid #e0d9c7;box-shadow:0 3px #eadfc9;border-radius:18px}
-.level img{width:31%;height:106px;object-fit:cover}
-.level b{font-size:22px;display:block}
-.level span{font-size:15px}
+.level{display:flex;align-items:center;justify-content:space-between;background:white;color:#284b40;width:100%;margin:10px 0;padding:12px 20px;border:1px solid #e0d9c7;box-shadow:0 3px #eadfc9;border-radius:16px}
+.level b{font-size:23px;line-height:1.8}
+.level span{font-size:17px}
 button{cursor:pointer;touch-action:manipulation}
 nav{display:flex;justify-content:space-between;align-items:center;padding:6px}
 nav button,details button{background:#eee8da;color:#24473a;border:0;padding:10px;border-radius:12px;font-size:16px}
@@ -962,8 +961,7 @@ function home(){
  groups.forEach((g,i)=>{
   const button=document.createElement('button');
   button.className='level';
-  button.innerHTML='<img alt=""><span><b>'+written(g.name)+'　🏅 '+medals[i]+'</b>'+written(g.hint)+'</span>';
-  button.querySelector('img').src=scenes[g.numbers[0]-1][0];
+  button.innerHTML='<b>'+written(g.name)+'</b><span>🏅 '+medals[i]+'</span>';
   button.onclick=()=>start(i);
   el('levels').append(button);
  });
