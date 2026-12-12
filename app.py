@@ -79,6 +79,22 @@ nav button,details button{background:#eee8da;color:#24473a;border:0;padding:10px
 #observe{padding:6px}
 #home summary{cursor:pointer;padding:10px 0}
 #scene img{border-radius:12px}
+#scene,#observe,#dialog{max-width:620px}
+#scene{width:calc(100% - 16px)}
+#observe,#dialog{margin:auto;padding:8px 12px;line-height:1.65}
+nav button{padding:5px 10px;min-height:44px}
+#dialog p,#caption{font-size:16px;margin:0 0 6px;color:#46584b}
+#dialog #prompt{font-size:20px;line-height:1.65;margin:0 0 8px}
+#answer{border:1px solid #d5ceba;border-radius:12px;font-size:16px;line-height:1.5;resize:vertical}
+.actions{display:flex;gap:8px;margin-top:8px}
+.actions button,#observe button{margin:0;min-height:46px;padding:6px 12px}
+#back,#previous,#skip{background:#eee8da;color:#24473a}
+#next,#reflect{flex:1}
+#reflect:disabled{background:#dedbcf;color:#605d52}
+#pick{width:100%;border:1px solid #dedbcf;border-radius:10px;background:#fffaf0;margin-top:8px}
+#scene.reading .spot{display:none}
+#scene.reading{position:sticky;top:0;z-index:1;background:#fffaf0}
+#phase{font-size:14px;font-weight:600;color:#45644f;margin-bottom:4px}
 ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level span{line-height:1.9}button{white-space:normal}#prompt{line-height:1.95}</style>
 <main>
 <section id="home">
@@ -91,8 +107,10 @@ ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level sp
 </section>
 <nav hidden id="bar"><button id="exit">← トップ</button><b id="progress"></b><button id="guide">🔊<ruby>案内<rt>あんない</rt></ruby></button></nav>
 <figure hidden id="scene"><img src="__ART_1__" alt="ブロックのきしゃをかこんでいるふたり"></figure>
-<section id="observe" hidden><p id="caption" aria-live="polite"></p><button id="reflect"><ruby>言葉<rt>ことば</rt></ruby>を<ruby>考<rt>かんが</rt></ruby>える</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
-<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><h2 id="prompt"></h2><textarea id="answer" aria-label="こたえ" placeholder="お話（はなし）だけでもいいよ"></textarea><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="look"><ruby>絵<rt>え</rt></ruby>を<ruby>見<rt>み</rt></ruby>る</button></section>
+<section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="previous">もどる</button><button id="reflect"><ruby>言葉<rt>ことば</rt></ruby>を<ruby>考<rt>かんが</rt></ruby>える</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
+<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div id="phase"></div><h2 id="prompt" aria-live="polite"></h2>
+<textarea id="answer" rows="1" aria-label="こたえ" placeholder="はなすだけでも いいよ"></textarea>
+<div class="actions"><button id="back">もどる</button><button id="next">つぎへ</button></div></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
 const readings={
@@ -883,13 +901,26 @@ function draw(){
 draw();
 const originalQuestions=['きみが こうたくんだったら、なんて いってほしい？','どんな ことばは、いわれたくない？','きみなら、こうたくんに なんて いう？','どうして、その ことばを えらんだの？'];
 let questions=originalQuestions;let step=0;let answers=questions.map(()=>'');
-function show(id){['scene','observe','dialog','done'].forEach(k=>el(k).hidden=k!==id);if(id==='scene')el('observe').hidden=false;stop()}
-function ask(){log('prompt',step);show('dialog');el('prompt').innerHTML=written(questions[step]);el('answer').value=answers[step];el('next').innerHTML=written(step===questions.length-1?'ふりかえる':'つぎへ');}
-el('reflect').onclick=ask;
+function show(id){['scene','observe','dialog','done'].forEach(k=>el(k).hidden=k!==id);if(id==='scene')el('observe').hidden=false;
+ if(id==='dialog')el('scene').hidden=false;
+ el('scene').classList.toggle('reading',id==='dialog');
+ stop()}
+function ask(){log('prompt',step);show('dialog');
+ intro.hidden=step===0;
+ el('back').hidden=step===0;
+ el('phase').textContent=(step+1)+' / '+questions.length+'　'+(step===0?'えを よく みよう':'きみの かんがえ');
+ el('prompt').innerHTML=written(questions[step]);el('answer').value=answers[step];el('next').innerHTML=written(step===questions.length-1?'ふりかえる':'つぎへ');}
+function explore(){
+ show('scene');
+ el('reflect').disabled=!observed.size;
+ if(!observed.size){el('caption').innerHTML=written(guidance);speak(guidance)}
+}
+el('previous').onclick=()=>{step=0;ask()};
+el('reflect').onclick=()=>{step=1;ask()};
 el('answer').oninput=e=>answers[step]=e.target.value;
-el('back').onclick=()=>{if(step){step--;ask()}else show('scene')};
-el('look').onclick=()=>show('scene');
-el('next').onclick=()=>{if(finished)return;if(step<questions.length-1){step++;ask()}else{show('done');finish();const review=el('review');
+el('back').onclick=()=>{if(step===1)explore();else if(step>1){step--;ask()}};
+
+el('next').onclick=()=>{if(finished)return;if(step===0)return explore();if(step<questions.length-1){step++;ask()}else{show('done');finish();const review=el('review');
 review.replaceChildren();
 answers.forEach((answer,i)=>{
  if(!answer)return;
@@ -929,7 +960,7 @@ function openScene(nextIndex){
  picture.src=url;
  picture.alt='ともだちの ようす';
  intro.innerHTML=written(name+'は、'+relation);
- questions=scenes[index][4] || originalQuestions.map(q=>q.replace('こうたくん',name));
+ questions=['この えは、どんな ばめんだと おもう？', ...(scenes[index][4] || originalQuestions.map(q=>q.replace('こうたくん',name)))];
  answers=questions.map(()=>'');
  clues=points;
  draw();
@@ -1009,9 +1040,9 @@ function begin(){
   picker.options[i+1].disabled=!groups[level].numbers.includes(i+1)||(turn===1&&i===pair[0]);
  }
  el('caption').innerHTML=written(guidance);
- el('observe').hidden=false;
  el('reflect').disabled=true;
- speak(guidance);
+ ask();
+ speak(questions[0]);
 }
 function finish(){
  if(finished||!observed.size)return;
