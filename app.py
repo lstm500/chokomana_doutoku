@@ -85,7 +85,7 @@ nav button,details button{background:#eee8da;color:#24473a;border:0;padding:10px
 nav button{padding:5px 10px;min-height:44px}
 #dialog p,#caption{font-size:16px;margin:0 0 6px;color:#46584b}
 #dialog #prompt{font-size:20px;line-height:1.65;margin:0 0 8px}
-#answer{border:1px solid #d5ceba;border-radius:12px;font-size:16px;line-height:1.5;resize:vertical}
+#answer{border:1px solid #d5ceba;border-radius:12px;font-size:16px;line-height:1.5;display:block;width:100%;padding:8px 10px;overflow:hidden;resize:none;overflow-wrap:anywhere}
 .actions{display:flex;gap:8px;margin-top:8px}
 .actions button,#observe button{margin:0;min-height:46px;padding:6px 12px}
 #back,#previous,#skip{background:#eee8da;color:#24473a}
@@ -94,6 +94,9 @@ nav button{padding:5px 10px;min-height:44px}
 #pick{width:100%;border:1px solid #dedbcf;border-radius:10px;background:#fffaf0;margin-top:8px}
 #scene.reading .spot{display:none}
 #scene.reading{position:sticky;top:0;z-index:1;background:#fffaf0}
+.voiceRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#dialog #mic{margin:0;padding:3px 12px;min-height:44px}
+#mic[aria-pressed=true]{background:#973822}
 #phase{font-size:14px;font-weight:600;color:#45644f;margin-bottom:4px}
 ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level span{line-height:1.9}button{white-space:normal}#prompt{line-height:1.95}</style>
 <main>
@@ -108,8 +111,8 @@ ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level sp
 <nav hidden id="bar"><button id="exit">← トップ</button><b id="progress"></b><button id="guide">🔊<ruby>案内<rt>あんない</rt></ruby></button></nav>
 <figure hidden id="scene"><img src="__ART_1__" alt="ブロックのきしゃをかこんでいるふたり"></figure>
 <section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="reflect">🎤 <ruby>声<rt>こえ</rt></ruby>で<ruby>答<rt>こた</rt></ruby>える</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
-<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div id="phase"></div><h2 id="prompt" aria-live="polite"></h2>
-<div class="actions"><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button><textarea id="answer" style="flex:1;min-width:0" rows="1" aria-label="答え（こたえ）"></textarea></div><small id="voice" role="status"></small>
+<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div class="voiceRow"><div id="phase"></div><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><h2 id="prompt" aria-live="polite"></h2>
+<textarea id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
 <div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
@@ -970,8 +973,21 @@ draw();
 const originalQuestions=['きみが こうたくんだったら、なんて いってほしい？','どんな ことばは、いわれたくない？','きみなら、こうたくんに なんて いう？','どうして、その ことばを えらんだの？'];
 let questions=originalQuestions;let step=0;let answers=questions.map(()=>'');
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-let listening=null;
+const answerBox=el('answer');
+function fitAnswer(){
+ if(el('dialog').hidden)return;
+ answerBox.style.height='auto';
+ answerBox.style.height=(answerBox.scrollHeight+2)+'px';
+}
+window.addEventListener('resize',fitAnswer);
+document.fonts?.ready.then(fitAnswer);
+let listening=null, retryTimer, stopTimer, recording=false, emptyEnds=0;
 function resetMic(){
+ recording=false;
+ clearTimeout(retryTimer);
+ clearTimeout(stopTimer);
+ answerBox.readOnly=false;
+ el('mic').setAttribute('aria-pressed','false');
  const old=listening;
  listening=null;
  if(old)old.abort();
@@ -979,24 +995,62 @@ function resetMic(){
  el('voice').innerHTML='';
 }
 const fallback='<ruby>音声<rt>おんせい</rt></ruby>を<ruby>認識<rt>にんしき</rt></ruby>できません。キーボードのマイクか<ruby>文字<rt>もじ</rt></ruby>で<ruby>入力<rt>にゅうりょく</rt></ruby>してね。';
-el('mic').onclick=()=>{
- stop();
- if(listening){listening.stop();return}
- if(!Recognition){el('voice').innerHTML=fallback;return}
+function voiceFailure(){
+ resetMic();
+ el('voice').innerHTML=fallback;
+}
+function listen(){
+ if(!recording)return;
+ const prefix=answerBox.value;
  try{
   const rec=listening=new Recognition();
   rec.lang='ja-JP';
+  rec.continuous=true;
+  rec.interimResults=true;
   rec.onresult=e=>{
    if(rec!==listening)return;
-   answers[step]=el('answer').value=e.results[0][0].transcript;
+   // A result list replaces earlier interim hypotheses within this session.
+   const words=Array.from(e.results,r=>r[0].transcript).join('').trim();
+   if(!words)return;
+   emptyEnds=0;
+   answers[step]=answerBox.value=prefix+words;
+   fitAnswer();
   };
-  rec.onerror=()=>{if(rec===listening){resetMic();el('voice').innerHTML=fallback}};
-  rec.onend=()=>{if(rec===listening)resetMic()};
-  el('mic').innerHTML='■ <ruby>停止<rt>ていし</rt></ruby>';
-  el('voice').innerHTML='<ruby>聞<rt>き</rt></ruby>いているよ';
+  rec.onerror=e=>{
+   if(rec!==listening)return;
+   if(!recording){resetMic();return}
+   if(e.error!=='no-speech'&&e.error!=='aborted')voiceFailure();
+  };
+  rec.onend=()=>{
+   if(rec!==listening)return;
+   listening=null;
+   if(!recording){resetMic();return}
+   if(answerBox.value===prefix&&++emptyEnds>=4){resetMic();return}
+   retryTimer=setTimeout(listen,250);
+  };
   rec.start();
- }catch{resetMic();el('voice').innerHTML=fallback}
+ }catch{voiceFailure()}
+}
+el('mic').onclick=()=>{
+ stop();
+ if(recording){
+  recording=false;
+  if(!listening){resetMic();return}
+  stopTimer=setTimeout(resetMic,1500);
+  try{listening.stop()}catch{resetMic()}
+  return;
+ }
+ if(listening)return;
+ if(!Recognition){voiceFailure();return}
+ recording=true;
+ emptyEnds=0;
+ answerBox.readOnly=true;
+ el('mic').setAttribute('aria-pressed','true');
+ el('mic').innerHTML='■ <ruby>停止<rt>ていし</rt></ruby>';
+ el('voice').innerHTML='<ruby>聞<rt>き</rt></ruby>いているよ';
+ listen();
 };
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetMic()});
 function show(id){resetMic();['scene','observe','dialog','done'].forEach(k=>el(k).hidden=k!==id);if(id==='scene')el('observe').hidden=false;
  if(id==='dialog')el('scene').hidden=false;
  el('scene').classList.toggle('reading',id==='dialog');
@@ -1006,7 +1060,7 @@ function ask(){log('prompt',step);show('dialog');
  el('back').innerHTML=step===0?'ヒントへ':'<ruby>戻<rt>もど</rt></ruby>る';
  el('phase').innerHTML=(step+1)+' / '+questions.length+'　'+written(step===0?'えの ばめん':'きみの かんがえ');
  speak(questions[step]);
- el('prompt').innerHTML=written(questions[step]);el('answer').value=answers[step];el('next').innerHTML=written(step===questions.length-1?'ふりかえる':'つぎへ');}
+ el('prompt').innerHTML=written(questions[step]);answerBox.value=answers[step];fitAnswer();el('next').innerHTML=written(step===questions.length-1?'ふりかえる':'つぎへ');}
 function explore(){
  show('scene');
  el('reflect').disabled=!observed.size;
@@ -1014,7 +1068,7 @@ function explore(){
 }
 
 el('reflect').onclick=()=>{if(observed.size){step=0;ask()}};
-el('answer').oninput=e=>answers[step]=e.target.value;
+answerBox.oninput=()=>{answers[step]=answerBox.value;fitAnswer()};
 el('back').onclick=()=>{if(step===0)explore();else if(step>0){step--;ask()}};
 
 el('next').onclick=()=>{if(finished)return;if(step<questions.length-1){step++;ask()}else{show('done');finish();const review=el('review');
