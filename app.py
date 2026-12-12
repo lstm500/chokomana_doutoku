@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from urllib.request import urlopen
 from pathlib import Path
 import json
 import re
@@ -24,7 +25,12 @@ if re.fullmatch(r"https://[a-z0-9-]+[.]supabase[.]co", url) and re.fullmatch(
 
 @st.cache_resource(show_spinner=False)
 def load_images(path, modified_ns, expected_digest):
-    data = path.read_bytes()
+    if path is None:
+        url = "https://raw.githubusercontent.com/lstm500/chokomana_doutoku/c35811b777c46c070a0e55c42064c48952fbd2f7/doutoku_images.bin"
+        with urlopen(url, timeout=10) as response:
+            data = response.read(8407427)
+    else:
+        data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected_digest:
         raise ValueError("画像ファイルの内容が一致しません")
     images = {}
@@ -39,11 +45,21 @@ def load_images(path, modified_ns, expected_digest):
 
 
 image_path = Path(__file__).with_name("doutoku_images.bin")
+digest = "1ec350e97b172e8aa33fade6cc84aa62628b655294e7bcf32b8b15d1def08cb1"
 try:
-    images = load_images(image_path, image_path.stat().st_mtime_ns, "1ec350e97b172e8aa33fade6cc84aa62628b655294e7bcf32b8b15d1def08cb1")
-except (OSError, ValueError):
-    st.error("画像を読み込めません。app.py と同じフォルダに対応する doutoku_images.bin を置いてください。")
-    st.stop()
+    images = load_images(image_path, image_path.stat().st_mtime_ns, digest)
+except (OSError, ValueError) as exc:
+    reason = ("画像ファイルがありません" if isinstance(exc, FileNotFoundError)
+              else "画像ファイルの内容が一致しません" if isinstance(exc, ValueError)
+              else "画像ファイルを開けません")
+    print("doutoku_images.bin:", repr(exc))
+    try:
+        images = load_images(None, 0, digest)
+    except Exception as remote_error:
+        print("GitHub image fallback:", repr(remote_error))
+        images = {}
+        st.error(f"{reason}。GitHubからの復旧にも失敗しました。")
+        st.button("画像を再読み込み")
 
 page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
 *{box-sizing:border-box}body{margin:0;color:#342c22;font:18px/1.65 system-ui,sans-serif}main{max-width:960px;margin:auto}figure{position:relative;margin:0 auto;width:min(100%,1000px)}img{display:block;width:100%}.spot{position:absolute;background:transparent;border:0;cursor:pointer}.spot:focus-visible{outline:3px solid navy}.seen:after{content:'✓';position:absolute;right:0;bottom:0;background:#fff;color:#36523e;border-radius:50%;font:bold 14px/22px sans-serif;width:22px}section{padding:12px}p{margin:0 0 10px}button{font:inherit}section button{border:0;border-radius:12px;background:#34563f;color:white;padding:10px 16px;margin:4px}textarea{display:block;width:100%;font:inherit;padding:8px}h2{font-size:1.25em;margin:0 0 8px}#review{white-space:pre-wrap}</style>
@@ -961,6 +977,7 @@ function home(){
  groups.forEach((g,i)=>{
   const button=document.createElement('button');
   button.className='level';
+  button.disabled=__NO_IMAGES__;
   button.innerHTML='<b>'+written(g.name)+'</b><span>🏅 '+medals[i]+'</span>';
   button.onclick=()=>start(i);
   el('levels').append(button);
@@ -1030,5 +1047,6 @@ home();
 
 </script></html>
 """.replace("__CONNECTION__", json.dumps(connection))
-page = re.sub(r"__ART_[0-9]+__", lambda match: images[match.group()], page)
+page = re.sub(r"__ART_[0-9]+__", lambda match: images.get(match.group(), 'data:,'), page)
+page = page.replace("__NO_IMAGES__", json.dumps(not images))
 components.html(page, height=800, scrolling=True)
