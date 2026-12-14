@@ -125,6 +125,34 @@ def generate_dialogue(event):
         raise ValueError("response")
     return reply
 
+# Never include this credential in connection, the iframe or a downloadable log.
+import uuid
+archive_token = (settings.get("secret_key") or settings.get("service_role_key") or
+                 os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")).strip()
+
+def save_turn(event, result):
+    if not archive_token or url != "https://keewulninyoeylgflshb.supabase.co":
+        return "local"
+    try:
+        latest=event["history"][-1]
+        row={
+            "request_id":str(uuid.UUID(event["id"])),
+            "conversation_id":str(uuid.UUID(event["conversation_id"])),
+            "previous_id":str(uuid.UUID(event["previous_id"])) if event.get("previous_id") else None,
+            "scene_no":event["scene_no"],"scene_name":event["scene_name"],
+            "level_no":event["level"]+1,"mode":event["mode"],"turn_no":len(event["history"]),
+            "speaker":latest["role"],"prompt":latest["prompt"],"user_text":latest["answer"],
+            "ai_reply":result.get("text"),"outcome":result.get("error","ok"),"model":ai_model
+        }
+        headers={"apikey":archive_token,"Content-Type":"application/json","Prefer":"return=minimal"}
+        if not archive_token.startswith("sb_secret_"):
+            headers["Authorization"]="Bearer "+archive_token
+        request=Request(url+"/rest/v1/doutoku_dialogue_turns",data=json.dumps(row).encode(),headers=headers)
+        with urlopen(request,timeout=3) as response:
+            return "saved" if response.status in (200,201,204) else "failed"
+    except Exception:
+        return "failed"
+
 def handle_dialogue():
     event=st.session_state.get("doutoku_chat")
     if not ai_enabled or not isinstance(event,dict):
@@ -152,6 +180,7 @@ def handle_dialogue():
         result["error"]="size" if str(exc)=="size" else "response"
     except Exception:
         result["error"]="service"
+    result["archive"]=save_turn(event,result)
     st.session_state.chat_result=result
 
 @st.cache_resource(show_spinner=False)
@@ -251,6 +280,8 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 #chatStatus{color:#73550e;font-size:16px}
 #wrapUp{background:#e0f0e5;color:#234734;min-height:44px;margin:6px 0;width:100%}
 #review p{padding:6px 9px;border-radius:10px;background:#eaf4ec}#review p:nth-child(even){background:#fff0cc}
+#chatHistory p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #ddd;padding:8px 0;line-height:1.65}
+#chatArchive{font-size:16px}#chatHistory summary{color:#285042;font-weight:bold}#chatArchive button{font-size:15px}
 </style><main>
 <section id="home">
 <b>ちょこまな　<ruby>道徳<rt>どうとく</rt></ruby></b>
@@ -258,13 +289,16 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 <p>１<ruby>回<rt>かい</rt></ruby>２<ruby>問<rt>もん</rt></ruby>　<span id="count"></span></p>
 <div id="chatInfo"></div><div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div><p hidden id="chatNote"></p>
 <details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、それぞれ<ruby>手<rt>て</rt></ruby>がかりを<ruby>一<rt>ひと</rt></ruby>つ<ruby>以上<rt>いじょう</rt></ruby><ruby>見<rt>み</rt></ruby>つけて、<ruby>最後<rt>さいご</rt></ruby>まで<ruby>考<rt>かんが</rt></ruby>えたら１<ruby>枚<rt>まい</rt></ruby>。<ruby>声<rt>こえ</rt></ruby>で<ruby>答<rt>こた</rt></ruby>えてもいいよ。</details>
+<details hidden id="chatArchive"><summary><ruby>保護者用<rt>ほごしゃよう</rt></ruby>・<ruby>会話<rt>かいわ</rt></ruby>ログ</summary>
+このブラウザーの直近500件。時刻は日本時間です。音声は含みません。
+<button id="exportAll">全会話を保存（JSON）</button><div id="chatHistory"></div></details>
 <details><summary><ruby>保護者用<rt>ほごしゃよう</rt></ruby>・<ruby>操作<rt>そうさ</rt></ruby>ログ</summary>この<ruby>端末<rt>たんまつ</rt></ruby>の<ruby>直近<rt>ちょっきん</rt></ruby>500<ruby>件<rt>けん</rt></ruby>。<ruby>回答文<rt>かいとうぶん</rt></ruby>・<ruby>音声<rt>おんせい</rt></ruby>は<ruby>含<rt>ふく</rt></ruby>みません。<br><button id="export">ログを<ruby>保存<rt>ほぞん</rt></ruby>（JSON）</button><p id="warning"></p></details>
 </section>
 <nav hidden id="bar"><button id="exit">← トップ</button><b id="progress"></b><button id="guide">🔊<ruby>案内<rt>あんない</rt></ruby></button></nav>
 <figure hidden id="scene"><img src="__ART_1__" alt="ブロックのきしゃをかこんでいるふたり"></figure>
 <section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="reflect">🎤 <ruby>声<rt>こえ</rt></ruby>で<ruby>答<rt>こた</rt></ruby>える</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
 <section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div class="voiceRow"><div id="phase"></div><button id="cue" aria-expanded="false" aria-controls="cueText">ヒント</button><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><div hidden id="compare"></div><div id="justSaid" hidden></div><h2 id="prompt" aria-live="polite"></h2>
-<div id="cueText" hidden></div><div id="chatRoles" hidden><button id="who0"></button><button id="who1"></button><button id="who2"></button></div><div id="chatStatus" role="status" hidden></div><textarea placeholder="🎤 はなすか、もじをいれてね" id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
+<div id="cueText" hidden></div><div id="chatRoles" hidden><button id="who0"></button><button id="who1"></button><button id="who2"></button></div><small id="logIssue" hidden>端末に記録できません。画面を閉じる前にトップの会話ログを保存してください。</small><div id="chatStatus" role="status" hidden></div><textarea placeholder="🎤 はなすか、もじをいれてね" id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
 <div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div><button id="wrapUp" hidden>ここまでを<ruby>振<rt>ふ</rt></ruby>り<ruby>返<rt>かえ</rt></ruby>る</button></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
@@ -1904,18 +1938,99 @@ function chatDraw(){
  for(const id of ['mic','answer','next'])el(id).hidden=step>=24;
  fitAnswer();syncNext();speak(current);
 }
+const archiveKey='doutoku.turns.v1';
+let conversationID='',archive=[],localIssue=false;
+function turnID(){
+ if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+ const bytes=new Uint8Array(16);
+ if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
+ else for(let i=0;i<16;i++)bytes[i]=Math.floor(Math.random()*256);
+ bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ return Array.from(bytes,(v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');
+}
+function loadArchive(){
+ try{
+  const rows=JSON.parse(localStorage.getItem(archiveKey)||'[]');
+  if(Array.isArray(rows))return rows.filter(r=>r&&typeof r.id==='string'&&typeof r.conversation_id==='string');
+ }catch{localIssue=true}
+ return [];
+}
+function archiveTurn(row){
+ const records=new Map([...loadArchive(),...archive].map(r=>[r.id,r]));
+ records.set(row.id,row);
+ archive=Array.from(records.values()).sort((x,y)=>x.sent_at.localeCompare(y.sent_at)).slice(-500);
+ try{localStorage.setItem(archiveKey,JSON.stringify(archive));localIssue=false}
+ catch{localIssue=true}
+ el('logIssue').hidden=!localIssue;
+}
+function captureAnswer(value){
+ const current=value.history[value.history.length-1];
+ const row={id:value.id,conversation_id:conversationID,previous_id:value.previous_id,
+  sent_at:new Date().toISOString(),scene_no:value.scene_no,scene_name:value.scene_name,
+  level_no:level+1,mode:value.mode,turn_no:value.history.length,speaker:current.role,
+  prompt:current.prompt,user_text:current.answer,ai_reply:null,outcome:'pending',database:'unknown'};
+ archiveTurn(row);
+ return row;
+}
+function responseRecord(row,result){
+ archiveTurn({...row,received_at:new Date().toISOString(),ai_reply:result.text||null,
+  outcome:result.error||'ok',database:result.archive||'unknown'});
+}
+function exportArchive(rows){
+ const file=document.createElement('a');
+ file.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));
+ file.download='doutoku-conversation-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+ file.click();setTimeout(()=>URL.revokeObjectURL(file.href),1500);
+}
+function displayArchive(){
+ const panel=el('chatHistory');
+ panel.replaceChildren();
+ const sessions=new Map();
+ for(const row of archive){
+  if(!sessions.has(row.conversation_id))sessions.set(row.conversation_id,[]);
+  sessions.get(row.conversation_id).push(row);
+ }
+ el('exportAll').disabled=!archive.length;
+ if(!archive.length){panel.textContent='このブラウザーに会話の記録はありません。';return}
+ for(const rows of Array.from(sessions.values()).reverse()){
+  const first=rows[0],last=rows[rows.length-1];
+  const group=document.createElement('details'),label=document.createElement('summary');
+  const stamp=iso=>new Date(iso).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
+  label.textContent=stamp(first.sent_at)+'　'+first.scene_name+'　'+rows.length+'件';
+  const dl=document.createElement('button');dl.textContent='この会話を保存（JSON）';
+  dl.onclick=()=>exportArchive(rows);
+  group.append(label,dl);
+  const seenTurns=new Set();
+  for(const r of rows){
+   const line=document.createElement('p');
+   const status=r.database==='saved'?'DB保存済み':r.database==='failed'?'DB保存失敗':r.database==='local'?'端末のみ':'DB未確認';
+   const state=r.outcome==='pending'?'受信記録なし':'応答なし（'+r.outcome+'）';
+   line.textContent=stamp(r.sent_at)+'　'+r.turn_no+'往復目'+(seenTurns.has(r.turn_no)?'（言い直し・再送）':'')+'　'+status+'\n直前　'+r.prompt+'\n入力（'+r.speaker+'）　'+r.user_text+'\nAI　'+(r.ai_reply?plainWords(r.ai_reply):state);
+   seenTurns.add(r.turn_no);group.append(line);
+  }
+  panel.append(group);
+ }
+}
+function initArchive(){
+ archive=loadArchive();
+ el('chatArchive').hidden=!chatOn&&!archive.length;
+ el('chatArchive').ontoggle=()=>{if(el('chatArchive').open)displayArchive()};
+ el('exportAll').onclick=()=>exportArchive(archive);
+}
+
 function chatRequest(){
  if(chatPending||!hasAnswer()||finished||step>=24)return;
  const answer=answerBox.value.trim();
  const turn={role:chatName(chatRole),answer,prompt:step?chatTurns[step-1].reply:questions[0]};
  const history=chatTurns.concat(turn).map(x=>({role:plainWords(x.role),answer:x.answer,prompt:plainWords(x.prompt)}));
- const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+ const id=turnID();
  const [,name,relation]=scenes[index];
- const value={id,history,level,scene:plainWords(titles[index]+'。'+name+'は、'+relation),
+ const value={id,history,level,conversation_id:conversationID,previous_id:step?chatTurns[step-1].id:null,
+   scene_no:index+1,scene_name:plainWords(titles[index]),mode:inRole?'roles':'observe',scene:plainWords(titles[index]+'。'+name+'は、'+relation),
    people:rolePair().map(x=>plainWords(x[0])).join('／'),
    clues:clues.map(x=>plainWords(x[0])).join('。'),
    seen:Array.from(observed).slice(-5).map(i=>plainWords(clues[i][0])).join('。')};
- stop();chatPending={id,turn};
+ stop();chatPending={id,turn,record:captureAnswer(value)};
  for(const k of ['back','mic','cue','wrapUp','who0','who1','who2','next'])el(k).disabled=true;
  answerBox.readOnly=true;
  chatStatus('考(かんが)えているよ…');
@@ -1924,13 +2039,13 @@ function chatRequest(){
 }
 function chatReceive(result){
  if(!chatPending||!result||result.id!==chatPending.id)return;
- const {turn}=chatPending;cancelChat();
+ const {turn,id,record}=chatPending;responseRecord(record,result);cancelChat();
  if(!result.text||typeof result.text!=='string'){
   const errors={key:'AIの接続設定(せつぞくせってい)を確認(かくにん)してね。',wait:'少(すこ)し待(ま)って、もう一度(いちど)送(おく)ってね。',size:'少(すこ)し短(みじか)くするか、ここまでを振(ふ)り返(かえ)ろう。'};
   chatStatus(errors[result.error]||'AIとつながらなかったよ。もう一度(いちど)送(おく)れるよ。');
   return;
  }
- chatTurns.push({...turn,reply:result.text});
+ chatTurns.push({...turn,id,reply:result.text});
  answers.push('');questions.push(result.text);
  chatDraw();
 }
@@ -1956,10 +2071,11 @@ function chatReview(){
  }
 }
 function initChat(){
+ initArchive();
  el('chatInfo').innerHTML=chatText(chatOn?'AIと対話(たいわ)　気付(きづ)いたことを話(はな)そう':'練習(れんしゅう)モード　AIは未接続(みせつぞく)です');
  if(!chatOn)return;
  el('chatNote').hidden=false;
- el('chatNote').textContent='保護者の方へ　回答の文字・この絵の会話と場面説明をOpenAIに送ります。氏名・学校名などは入力しないでください。AIの見方も一つの可能性です。1場面24往復まで。';
+ el('chatNote').textContent='保護者の方へ　回答文・会話と場面説明をOpenAIに送り、会話をこの端末と設定済みのDBに記録します。氏名・学校名などは入力しないでください。AIの見方も一つの可能性です。1場面24往復まで。';
  el('wrapUp').onclick=chatReview;
  for(let i=0;i<3;i++)el('who'+i).onclick=()=>selectSpeaker(i);
  window.addEventListener('message',e=>{
@@ -2049,7 +2165,7 @@ function openScene(nextIndex){
  }
  if(!inRole&&level===0)questions=questions.slice(0,5);
  if(chatOn){
-  cancelChat();chatTurns=[];chatRole=0;
+  cancelChat();chatTurns=[];chatRole=0;conversationID=turnID();
   questions=['この絵(え)で、どこに目(め)が止(と)まった？'];
   if(inRole)questions[0]='誰(だれ)の目(め)で見(み)てみる？ 選(えら)んで、見(み)えたことを話(はな)してね。';
  }
@@ -2101,6 +2217,7 @@ el('export').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 function home(){
+ el('chatArchive').open=false;el('chatHistory').replaceChildren();
  if(chatOn){
   cancelChat();chatTurns=[];answers=[];questions=[];answerBox.value='';
   el('review').replaceChildren();el('justSaid').textContent='';el('prompt').textContent='';
