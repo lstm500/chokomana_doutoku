@@ -98,24 +98,53 @@ nav button{padding:5px 10px;min-height:44px}
 #dialog #mic{margin:0;padding:3px 12px;min-height:44px}
 #mic[aria-pressed=true]{background:#973822}
 #phase{font-size:14px;font-weight:600;color:#45644f;margin-bottom:4px}
-ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level span{line-height:1.9}button{white-space:normal}#prompt{line-height:1.95}</style>
-<main>
+ruby{ruby-position:over}rt{font-size:.55em;line-height:1.1}section,nav,.level span{line-height:1.9}button{white-space:normal}#prompt{line-height:1.95}
+/* Keep the complete illustration above the answer without changing clue coordinates. */
+#scene.reading img{max-height:min(36vh,300px);object-fit:contain}
+#dialog #prompt{font-size:clamp(18px,4.8vw,20px);line-height:1.85;overflow-wrap:anywhere}
+#dialog #mic{flex:none;min-width:102px;min-height:48px}
+#mic[aria-pressed=true]{box-shadow:0 0 0 4px #ffe294}
+#voice:not(:empty){display:block;color:#763016;font-weight:600}
+#answer{max-height:8.5em;overflow-y:auto}
+#answer:read-only{background:#fff4c8;border-color:#966013}
+#next:disabled{opacity:.65}
+#review{overflow-wrap:anywhere}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #175b89;outline-offset:2px}
+@media(max-width:420px){
+ #bar button{padding:4px 8px}#progress{font-size:15px}
+ #dialog,#observe{padding:6px 10px}
+ .actions button,#observe button{padding:6px 9px;min-height:48px}
+ #dialog #prompt{margin:4px 0}
+ #scene.reading img{max-height:min(32vh,230px)}
+}
+</style>
+<style>
+#cueText{background:#ffedba;border-radius:10px;padding:4px 8px;margin-bottom:6px;font-size:16px}#cue{color:#5a421b;background:#ffedba;min-height:44px;padding:4px 8px;margin:0;font-size:16px}#phase{line-height:1.45}.voiceRow{flex-wrap:wrap}#choices{display:flex;gap:5px}
+#choices button{flex:1;margin:0;background:#fff;color:#285042;border:1px solid #b6c9bb;padding:6px 0;font-size:16px;min-height:48px}
+#choices button[aria-pressed=true]{background:#285042;color:white;font-weight:bold}
+#route{font-size:16px;margin:6px 0 12px;color:#385c50}
+#compare{max-height:8em;overflow:auto;overflow-wrap:anywhere;font-size:16px}
+#compare div{padding:4px 8px;margin-bottom:5px;border-radius:8px;background:#fff0cc}
+#compare div+div{background:#dff2eb}
+#review{overflow-wrap:anywhere}
+</style><main>
 <section id="home">
 <b>ちょこまな　<ruby>道徳<rt>どうとく</rt></ruby></b>
 <h1>こんな<ruby>時<rt>とき</rt></ruby>、<ruby>何<rt>なん</rt></ruby>て<ruby>言<rt>い</rt></ruby>う？</h1>
 <p>１<ruby>回<rt>かい</rt></ruby>２<ruby>問<rt>もん</rt></ruby>　<span id="count"></span></p>
-<div id="levels"></div>
+<div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div>
 <details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、それぞれ<ruby>手<rt>て</rt></ruby>がかりを<ruby>一<rt>ひと</rt></ruby>つ<ruby>以上<rt>いじょう</rt></ruby><ruby>見<rt>み</rt></ruby>つけて、<ruby>最後<rt>さいご</rt></ruby>まで<ruby>考<rt>かんが</rt></ruby>えたら１<ruby>枚<rt>まい</rt></ruby>。<ruby>声<rt>こえ</rt></ruby>で<ruby>答<rt>こた</rt></ruby>えてもいいよ。</details>
 <details><summary><ruby>保護者用<rt>ほごしゃよう</rt></ruby>・<ruby>操作<rt>そうさ</rt></ruby>ログ</summary>この<ruby>端末<rt>たんまつ</rt></ruby>の<ruby>直近<rt>ちょっきん</rt></ruby>500<ruby>件<rt>けん</rt></ruby>。<ruby>回答文<rt>かいとうぶん</rt></ruby>・<ruby>音声<rt>おんせい</rt></ruby>は<ruby>含<rt>ふく</rt></ruby>みません。<br><button id="export">ログを<ruby>保存<rt>ほぞん</rt></ruby>（JSON）</button><p id="warning"></p></details>
 </section>
 <nav hidden id="bar"><button id="exit">← トップ</button><b id="progress"></b><button id="guide">🔊<ruby>案内<rt>あんない</rt></ruby></button></nav>
 <figure hidden id="scene"><img src="__ART_1__" alt="ブロックのきしゃをかこんでいるふたり"></figure>
 <section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="reflect">🎤 <ruby>声<rt>こえ</rt></ruby>で<ruby>答<rt>こた</rt></ruby>える</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
-<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div class="voiceRow"><div id="phase"></div><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><h2 id="prompt" aria-live="polite"></h2>
-<textarea id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
+<section id="dialog" hidden><p>こうたくんは、<ruby>君<rt>きみ</rt></ruby>と<ruby>一緒<rt>いっしょ</rt></ruby>に<ruby>汽車<rt>きしゃ</rt></ruby>を<ruby>作<rt>つく</rt></ruby>った<ruby>友達<rt>ともだち</rt></ruby>。</p><div class="voiceRow"><div id="phase"></div><button id="cue" aria-expanded="false" aria-controls="cueText">ヒント</button><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><div hidden id="compare"></div><h2 id="prompt" aria-live="polite"></h2>
+<div id="cueText" hidden></div><textarea id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
 <div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
+if(typeof Element!=='undefined'&&!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent="";this.append(...items)};
 const readings={
  "あいている": "<ruby>空<rt>あ</rt></ruby>いている",
  "あいているね": "<ruby>空<rt>あ</rt></ruby>いているね",
@@ -976,13 +1005,19 @@ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const answerBox=el('answer');
 function fitAnswer(){
  if(el('dialog').hidden)return;
+ answerBox.rows=2;
  answerBox.style.height='auto';
+ if(!answerBox.value)return;
  answerBox.style.height=(answerBox.scrollHeight+2)+'px';
 }
 window.addEventListener('resize',fitAnswer);
 document.fonts?.ready.then(fitAnswer);
 let listening=null, retryTimer, stopTimer, recording=false, emptyEnds=0;
+let advanceAfterSpeech=false;
 function resetMic(){
+ advanceAfterSpeech=false;
+ el('next').disabled=false;
+ el('mic').disabled=false;
  recording=false;
  clearTimeout(retryTimer);
  clearTimeout(stopTimer);
@@ -999,6 +1034,27 @@ function voiceFailure(){
  resetMic();
  el('voice').innerHTML=fallback;
 }
+// Accept a final transcript arriving after the child taps Next.
+function endSpeech(){
+ const proceed=advanceAfterSpeech;
+ resetMic();
+ if(proceed)el('next').click();
+}
+function stopSpeech(){
+ recording=false;
+ if(!listening){endSpeech();return}
+ el('mic').disabled=true;
+ el('voice').innerHTML='<ruby>確認中<rt>かくにんちゅう</rt></ruby>…';
+ stopTimer=setTimeout(endSpeech,1500);
+ try{listening.stop()}catch{endSpeech()}
+}
+el('next').addEventListener('click',e=>{
+ if(!recording&&!listening)return;
+ e.stopImmediatePropagation();
+ advanceAfterSpeech=true;
+ el('next').disabled=true;
+ if(recording)stopSpeech();
+},true);
 function listen(){
  if(!recording)return;
  const prefix=answerBox.value;
@@ -1018,14 +1074,18 @@ function listen(){
   };
   rec.onerror=e=>{
    if(rec!==listening)return;
-   if(!recording){resetMic();return}
+   if(!recording){endSpeech();return}
    if(e.error!=='no-speech'&&e.error!=='aborted')voiceFailure();
   };
   rec.onend=()=>{
    if(rec!==listening)return;
    listening=null;
-   if(!recording){resetMic();return}
-   if(answerBox.value===prefix&&++emptyEnds>=4){resetMic();return}
+   if(!recording){endSpeech();return}
+   if(answerBox.value===prefix&&++emptyEnds>=4){
+    resetMic();
+    el('voice').innerHTML='もう<ruby>一度<rt>いちど</rt></ruby>、🎤を<ruby>押<rt>お</rt></ruby>してね。';
+    return;
+   }
    retryTimer=setTimeout(listen,250);
   };
   rec.start();
@@ -1033,13 +1093,7 @@ function listen(){
 }
 el('mic').onclick=()=>{
  stop();
- if(recording){
-  recording=false;
-  if(!listening){resetMic();return}
-  stopTimer=setTimeout(resetMic,1500);
-  try{listening.stop()}catch{resetMic()}
-  return;
- }
+ if(recording){stopSpeech();return}
  if(listening)return;
  if(!Recognition){voiceFailure();return}
  recording=true;
@@ -1110,8 +1164,125 @@ const boy='男(おとこ)の子(こ)', girl='女(おんな)の子(こ)';
 const help=/手伝|てつだ|助け|たすけ|結ん|むすん|直して|なおして/;
 const own=/自分で|じぶんで|一人で|ひとりで/;
 const askFirst=/聞い|聞く|きいて|きく|尋ね|確かめ|たしかめ|いいか|いい[？?]/;
+const allRoles=(()=>{
+ const feel='今(いま)、どんな気持(きも)ち？',want='本当(ほんとう)はどうしたい？',ask='友達(ともだち)に何(なに)を聞(き)いてみる？',say='何(なん)て伝(つた)えたい？',see='ここから何(なに)が見(み)える？',why='何(なに)が気(き)になる？';
+ const pairs=[
+ [['こうたくん','ぼくの汽車(きしゃ)の車輪(しゃりん)が取(と)れたよ。',want],['隣(となり)の子(こ)','車輪(しゃりん)に手(て)を伸(の)ばしたよ。',ask]],
+ [['一人(ひとり)の子(こ)','周(まわ)りはもう二人組(ふたりぐみ)だ。',say],['音楽係(おんがくがかり)','音楽(おんがく)をかけようとしたら、一人(ひとり)いるよ。',want]],
+ [['れんくん','ぼくも花(はな)を渡(わた)したい。',say],['こうくん','ぼくは今日(きょう)で転校(てんこう)するよ。',feel]],
+ [['お城(しろ)を作(つく)った子(こ)','先生(せんせい)に見(み)せる約束(やくそく)だ。',say],['掃除当番(そうじとうばん)の仲間(なかま)','掃除(そうじ)はあと五分(ごふん)だ。',why]],
+ [['そらくん','次(つぎ)はぼくの番(ばん)だよ。',say],['読(よ)んでいる子(こ)','まだ調(しら)べたいことがあるよ。',ask]],
+ [['耳(みみ)を押(お)さえた子(こ)','太鼓(たいこ)の音(おと)がする。','どんな音(おと)に聞(き)こえる？'],['ピアノ係(がかり)','明日(あした)は本番(ほんばん)。最後(さいご)まで合(あ)わせたいな。',ask]],
+ [['青(あお)い服(ふく)の子(こ)','サッカーの約束(やくそく)をしたよ。',feel],['黄色(きいろ)い服(ふく)の子(こ)','バスケに誘(さそ)ったよ。',ask]],
+ [['けんくん','ぼくのロケットを真(ま)ん中(なか)に貼(は)りたい。','どうしてそこがいいの？'],['みおさん','私(わたし)も真(ま)ん中(なか)にチョウを貼(は)りたい。',say]],
+ [['りくくん','一緒(いっしょ)に練習(れんしゅう)してきたよ。',feel],['なおくん','ゴールでりくくんが見(み)えたよ。',say]],
+ [['はなちゃん','毎日(まいにち)、水(みず)をあげたよ。','人参(にんじん)のどこを見(み)てほしい？'],['一緒(いっしょ)に育(そだ)てた子(こ)','はなちゃんが人参(にんじん)を見(み)せてくれたよ。',ask]],
+ [['お城(しろ)を作(つく)った子(こ)','砂(すな)のお城(しろ)が崩(くず)れたよ。',feel],['黄色(きいろ)い帽子(ぼうし)の子(こ)','崩(くず)れたお城(しろ)が見(み)える。',ask]],
+ [['ゆいちゃん','二人(ふたり)の机(つくえ)のそばに来(き)たよ。',want],['机(つくえ)の子(こ)','折(お)り紙(がみ)をしていたら、ゆいちゃんが来(き)た。',ask]],
+ [['回(まわ)す子(こ)','次(つぎ)は跳(と)びたいな。',say],['跳(と)ぶ子(こ)','今(いま)、縄(なわ)を跳(と)んでいるよ。','いつ交代(こうたい)したい？']],
+ [['花(はな)を描(か)いた子(こ)','小(ちい)さな花(はな)を描(か)いたよ。','どこに飾(かざ)りたい？'],['飾(かざ)る係(かかり)','みんなの絵(え)を壁(かべ)に貼(は)ったよ。',why]],
+ [['準備(じゅんび)した子(こ)','お祝(いわ)いを秘密(ひみつ)にしていたよ。','どんな顔(かお)が見(み)たかった？'],['準備(じゅんび)したかった子(こ)','来(き)たら、もうできていたよ。',feel]],
+ [['後(うし)ろの子(こ)','前(まえ)をみんなが歩(ある)いている。',say],['先頭(せんとう)の子(こ)','昼(ひる)までに広場(ひろば)に着(つ)きたい。','振(ふ)り返(かえ)ったら何(なに)が見(み)える？']],
+ [['育(そだ)てた子(こ)','小(ちい)さな芽(め)が出(で)たよ。',say],['発表係(はっぴょうがかり)','みんなの発見(はっけん)を発表(はっぴょう)するよ。',ask]],
+ [['舞台裏(ぶたいうら)の子(こ)','姿(すがた)は見(み)えないけど拍手(はくしゅ)が聞(き)こえる。',feel],['お客(きゃく)さん','人形(にんぎょう)に拍手(はくしゅ)したよ。','誰(だれ)に何(なに)を伝(つた)えたい？']],
+ [['右(みぎ)の席(せき)の子(こ)','お鍋(なべ)が空(から)だ。',want],['給食当番(きゅうしょくとうばん)','残(のこ)さず配(くば)ったよ。',ask]],
+ [['木(き)の下(した)の子(こ)','みんなが写真(しゃしん)を撮(と)るよ。',want],['声(こえ)をかける係(かかり)','木(き)の下(した)に友達(ともだち)がいるよ。',ask]],
+ [['補欠(ほけつ)の子(こ)','走(はし)れるように待(ま)っていたよ。',feel],['選手(せんしゅ)','ずっと一緒(いっしょ)に練習(れんしゅう)してきた。',say]],
+ [['水(みず)やり当番(とうばん)','水(みず)をあげに来(き)たら、もうぬれていたよ。',feel],['手伝(てつだ)った子(こ)','今日(きょう)は水(みず)やりを手伝(てつだ)ったよ。',ask]],
+ [['絵(え)を描(か)いた子(こ)','劇(げき)のお城(しろ)を描(か)いたよ。','どこを見(み)てほしかった？'],['劇(げき)に出(で)た子(こ)','お城(しろ)の前(まえ)で演(えん)じたよ。',say]],
+ [['折(お)った子(こ)','折(お)った鶴(つる)が破(やぶ)れた。',want],['直(なお)す子(こ)','鶴(つる)を直(なお)しているよ。',ask]],
+ [['青(あお)いフードの子(こ)','二人(ふたり)が見(み)える。','どうやって帰(かえ)りたい？'],['二人(ふたり)の一人(ひとり)','一緒(いっしょ)に帰(かえ)る約束(やくそく)だ。',ask]],
+ [['背(せ)の低(ひく)い子(こ)','本(ほん)の前(まえ)に来(き)たよ。',see],['本(ほん)を並(なら)べた子(こ)','おすすめの本(ほん)を並(なら)べたよ。',ask]],
+ [['奥(おく)の子(こ)','ウサギを見(み)に来(き)たよ。',see],['餌(えさ)の係(かかり)','ウサギの餌(えさ)を用意(ようい)したよ。',ask]],
+ [['窓際(まどぎわ)の子(こ)','窓(まど)のそばに座(すわ)ったよ。',want],['席(せき)を決(き)めた子(こ)','窓際(まどぎわ)がいいと聞(き)いたよ。',ask]],
+ [['描(か)いた子(こ)','描(か)いた虹(にじ)が消(き)えていく。',say],['消(け)す子(こ)','次(つぎ)の授業(じゅぎょう)の準備(じゅんび)だ。',ask]],
+ [['待(ま)っていた子(こ)','最後(さいご)のピースをはめたかった。',say],['持(も)っている子(こ)','最後(さいご)のピースが手(て)にあるよ。',ask]],
+ [['選(えら)ばれた子(こ)','一人(ひとり)で歌(うた)うことになったよ。',feel],['班長(はんちょう)','みんなで歌(うた)う人(ひと)を決(き)めたよ。',ask]],
+ [['家(いえ)を作(つく)る子(こ)','ここに家(いえ)を作(つく)りたい。',say],['道(みち)を作(つく)る子(こ)','町(まち)を道(みち)でつないだよ。',why]],
+ [['並(なら)べた子(こ)','どんぐりを並(なら)べたよ。','どこを残(のこ)したい？'],['掃除係(そうじがかり)','校庭(こうてい)にどんぐりがある。',ask]],
+ [['店(みせ)の子(こ)','お客(きゃく)さんを待(ま)っているよ。',want],['案内係(あんないがかり)','お祭(まつ)りの案内(あんない)をしているよ。',ask]],
+ [['最後(さいご)の子(こ)','読(よ)む番(ばん)を待(ま)っていた。',say],['時計係(とけいがかり)','読(よ)む時間(じかん)を計(はか)っているよ。',why]],
+ [['電車(でんしゃ)の子(こ)','窓(まど)から花束(はなたば)が見(み)える。',feel],['花束(はなたば)の子(こ)','電車(でんしゃ)の中(なか)に友達(ともだち)がいるよ。','声(こえ)が届(とど)かなかったらどうする？']],
+ [['手(て)を挙(あ)げなかった子(こ)','遊(あそ)びが決(き)まった。',want],['司会(しかい)','手(て)が多(おお)い方(ほう)に決(き)めたよ。',ask]],
+ [['残(のこ)したい子(こ)','昨日(きのう)の雪(ゆき)だるまが好(す)き。','どこが好(す)き？'],['一緒(いっしょ)に作(つく)った子(こ)','今日(きょう)も雪(ゆき)だるまのそばに来(き)たよ。',want]],
+ [['後(あと)から来(き)た子(こ)','みんなはもう座(すわ)っている。','どこで食(た)べたい？'],['先(さき)に来(き)た子(こ)','空(あ)いている席(せき)から座(すわ)ったよ。',ask]],
+ [['メダルをもらった子(こ)','拍手(はくしゅ)が聞(き)こえたよ。',say],['拍手(はくしゅ)した子(こ)','一緒(いっしょ)に練習(れんしゅう)してきたよ。',feel]],
+ [['書(か)く子(こ)','新聞(しんぶん)の文章(ぶんしょう)を書(か)いているよ。','どこまで自分(じぶん)でやりたい？'],['まとめる子(こ)','写真(しゃしん)も絵(え)も集(あつ)まったよ。',ask]],
+ [['男(おとこ)の子(こ)','ぼくの靴(くつ)のひもに、女(おんな)の子(こ)の手(て)が伸(の)びてきた。',want],['女(おんな)の子(こ)','男(おとこ)の子(こ)の靴(くつ)のひもに手(て)を伸(の)ばしたよ。',ask]]
+ ];
+ return pairs;
+})();
+function rolePair(){return allRoles[index]}
+
+let mode='mixed', inRole=false, roles=[];
+const modes=[
+ ['mixed','両方(りょうほう)','絵(え)を見(み)る → なりきる'],
+ ['watchOnly','見(み)る','絵(え)を見(み)て考(かんが)える × ２'],
+ ['rolesOnly','なりきる','絵(え)の中(なか)の二人(ふたり)になって話(はな)す × ２']
+];
+function selectMode(id){
+ mode=id;
+ for(const [key,title,description] of modes){
+  const b=el(key);
+  b.innerHTML=written(title);
+  b.setAttribute('aria-pressed',String(id===key));
+  b.onclick=()=>selectMode(key);
+  if(id===key)el('route').innerHTML=written(description);
+ }
+}
+selectMode(mode);
+function roleQuestions(){
+ const [[a,first,q],[b,second,r]]=roles;
+ return ['この絵(え)は、どんな場面(ばめん)かな？',
+  '君(きみ)は'+a+'。'+first+q,
+  '今度(こんど)は'+b+'。'+second+r,
+  '二人(ふたり)の思(おも)いは、どこが似(に)ている？ 違(ちが)う所(ところ)はある？',
+  '二人(ふたり)の思(おも)いを大切(たいせつ)にするには、どうしたらいいかな？'];
+}
+function roleFollow(n){
+ const last=meaning(answers[n-1]);
+ const [a,b]=roles.map(role=>role[0]);
+ if(n<3)return baseQuestions[n];
+ if(!last||/わから|分から|わかんない/.test(last))
+  return n===3?a+'と'+b+'。顔(かお)や手(て)の様子(ようす)を比(くら)べてみよう。何(なに)に気付(きづ)いた？':
+    a+'になって、'+b+'に一(ひと)つ聞(き)くなら、何(なに)を聞(き)く？';
+ if(n===3){
+  if(index===41&&/結|むす|手伝|てつだ/.test(last)&&own.test(answers[1])&&!/ない|なく/.test(answers[1]))
+   return '男(おとこ)の子(こ)に戻(もど)ろう。自分(じぶん)でやりたい所(ところ)をどう伝(つた)える？';
+  if(own.test(last))return a+'は、'+b+'のやりたいことに気付(きづ)いているかな？';
+  if(askFirst.test(last)||/しようか|おうか|いいの|ほしい[？?]|どうしたい|大丈夫|だいじょうぶ/.test(last))return a+'に戻(もど)ってみよう。どんな返事(へんじ)をしたい？';
+  if(help.test(last)&&!/ない|なく/.test(last))return '手伝(てつだ)い方(かた)について、二人(ふたり)の考(かんが)えは同(おな)じかな？';
+  if(level===2)return a+'には見(み)えて、'+b+'には見(み)えないことってあるかな？';
+  if(level===1)return '二人(ふたり)がそれぞれ大事(だいじ)にしたいことは何(なに)かな？';
+ }else{
+  if(/同じ|おなじ|一緒|いっしょ|似て|にてる/.test(last)&&!/ない|違/.test(last))
+   return 'その気持(きも)ちを二人(ふたり)で伝(つた)え合(あ)うなら、どんな言葉(ことば)がいい？';
+  if(/違|ちが|別々|べつべつ/.test(last))
+   return '二人(ふたり)の思(おも)いが違(ちが)うとき、まず何(なに)を聞(き)いてみる？';
+  if(level===0)return a+'になって、'+b+'に何(なん)て言(い)う？';
+  if(level===2)return '二人(ふたり)の周(まわ)りにいる人(ひと)のことも考(かんが)えると、どうしたい？';
+ }
+ return baseQuestions[n];
+}
+function compareRoles(){
+ const box=el('compare');
+ box.replaceChildren();
+ box.hidden=!inRole||step<3;
+ if(box.hidden)return;
+ roles.forEach(([name],i)=>{
+  const answer=answers[i+1].trim();
+  if(!answer)return;
+  const line=document.createElement('div');
+  const label=document.createElement('b');
+  label.innerHTML=written(name);
+  line.append(label,'　',answer);
+  box.append(line);
+ });
+}
+
 function followUp(n){
- const last=answers[n-1].normalize('NFKC').replace(/\s/g,'');
+ if(inRole)return roleFollow(n);
+ const last=meaning(answers[n-1]);
  const context=answers.slice(0,n).join('。').replace(/\s/g,'');
  const shoes=index===41;
  const multiple=/二人|2人|ふたり|みんな|みんなで|たち|達が/.test(last)||
@@ -1126,6 +1297,7 @@ function followUp(n){
   if(shoes&&/男の子|おとこのこ/.test(last)&&/困|こまっ/.test(last)&&!negative&&!evidence&& !multiple)
    return boy+'が困(こま)っていると思(おも)ったのは、どこを見(み)たから？';
   if(uncertain)return '絵(え)の中(なか)で、最初(さいしょ)に目(め)に入(はい)ったのはどこ？';
+  if(shoes&&multiple&&/結|むす|紐|ひも/.test(last))return boy+'の顔(かお)を見(み)て、'+girl+'は何(なに)に気付(きづ)いたのかな？';
   if(multiple)return '一人(ひとり)ずつ見(み)てみよう。誰(だれ)のどんな様子(ようす)が気(き)になった？';
   if(feeling&&!negative)return '顔(かお)や手(て)のどこを見(み)て、そう思(おも)ったの？';
   if(help.test(last))return '手伝(てつだ)ってもらう方(ほう)はどんな顔(かお)をしていた？';
@@ -1134,6 +1306,7 @@ function followUp(n){
  if(n===2){
   if(uncertain||!last)return '顔(かお)と手(て)を見(み)てみよう。何(なに)か気付(きづ)いた？';
   if(shoes){
+   if(questions[1].includes('何(なに)に気付'))return boy+'は、どこまで自分(じぶん)で結(むす)びたいかな？';
    const roles=[...last.matchAll(/男の子|おとこのこ|女の子|おんなのこ/g)];
    const match=last.match(/困|こまっ/);
    const who=match&&roles.filter(r=>r.index<match.index).pop();
@@ -1152,6 +1325,7 @@ function followUp(n){
  }
  if(n===3){
   if(shoes){
+   if(questions[2].includes('どこまで自分'))return girl+'は、手伝(てつだ)う前(まえ)に何(なん)て聞(き)けるかな？';
    if(questions[2]===perspective||/女の子|おんなのこ/.test(last))
     return boy+'は、靴(くつ)のひもを結(むす)んでもらって、どう感(かん)じるかな？';
    return perspective;
@@ -1183,6 +1357,221 @@ function followUp(n){
  }
  return baseQuestions[n];
 }
+const rethink={
+ 2:'一人(ひとり)だけ毎回(まいかい)待(ま)つことになったら、どう変(か)える？',
+ 4:'「写真(しゃしん)じゃなくて本物(ほんもの)を見(み)せたい」と言(い)われたら？',
+ 5:'次(つぎ)の人(ひと)も今日(きょう)しか読(よ)めないとしたら？',
+ 6:'音(おと)を小(ちい)さくすると、合図(あいず)が聞(き)こえない人(ひと)もいたら？',
+ 7:'先(さき)に約束(やくそく)した友達(ともだち)には、どう伝(つた)える？',
+ 8:'絵(え)を小(ちい)さくせずに、両方(りょうほう)を目立(めだ)たせるには？',
+ 13:'縄(なわ)を回(まわ)せる人(ひと)が一人(ひとり)しかいなかったら？',
+ 31:'選(えら)ばれた子(こ)が「一人(ひとり)では歌(うた)いたくない」と言(い)ったら？',
+ 32:'道(みち)を動(うご)かすと、別(べつ)の家(いえ)に行(い)けなくなったら？',
+ 34:'お客(きゃく)さんにも行(い)きたい店(みせ)があるよ。どう誘(さそ)う？',
+ 35:'残(のこ)り一分(いっぷん)で、まだ読(よ)んでいない人(ひと)が二人(ふたり)いたら？',
+ 37:'手(て)を挙(あ)げなかった人(ひと)も、賛成(さんせい)だと考(かんが)えていいかな？',
+ 39:'席(せき)を替(か)えたくない人(ひと)がいたら、どうする？',
+ 41:'間(ま)に合(あ)わなくても自分(じぶん)で書(か)きたいと言(い)われたら？'
+};
+const unsure=t=>/^(わかんない|わかんね|わからん|分かんない|わからない|分からない|わかりません|分かりません|しらない|知らない|むずかしい|難しい|うーん|うん|はい|えっと|さあ|もう言った|パス|ない|えー|)[。！!？?]*$/.test(t);
+const photo=t=>/写真|しゃしん|撮っ|撮る/.test(t)&&!declinesPhoto.test(t);
+function hintFor(n){
+ const [[a],[b]]=rolePair();
+ if(!n)return clues[Array.from(observed).pop()??0][0];
+ if(inRole&&n<3)return n===1?'「ぼくは…」「私(わたし)は…」の続(つづ)きを言(い)ってみよう。':'さっきの役(やく)に、ひとこと話(はな)してみよう。';
+ if(questions[n].includes('返事'))return '「うん」「今(いま)はいいよ」のほかに、どんな言(い)い方(かた)があるかな？';
+ if(n===questions.length-1)return '「一緒(いっしょ)に…」や「まずは…」から話(はな)してみよう。';
+ if(n===1)return a+'の顔(かお)や手(て)を見(み)てみよう。';
+ if(n===2)return b+'が見(み)ている所(ところ)を探(さが)してみよう。';
+ return '「同(おな)じだな」「ここは違(ちが)うな」と思(おも)う所(ところ)を一(ひと)つ。';
+}
+el('cue').onclick=()=>{
+ const box=el('cueText');
+ box.hidden=!box.hidden;
+ el('cue').setAttribute('aria-expanded',String(!box.hidden));
+ if(!box.hidden){
+  const msg=hintFor(step);
+  box.innerHTML=written(msg);
+  if(!recording&&!listening)speak(msg);
+ }else stop();
+};
+// Keep the transcript untouched. Only the question selector uses this reading.
+function meaning(text){
+ const clean=text.normalize('NFKC').replace(/[\s、,]/g,'').replace(/^(?:えーと|えっと|あのね|うーんと|んーと)+/,'');
+ const parts=clean.split(/やっぱり|やっぱ|そうじゃなくて|じゃなくて|ではなくて|言い直すと|ちがった。|いや[。！!]/);
+ return parts[parts.length-1]||clean;
+}
+function activePhoto(n){
+ let active=false;
+ for(const raw of answers.slice(0,n)){
+  const msg=meaning(raw);
+  if(photo(msg))active=true;
+  else if(declinesPhoto.test(msg)||/やめ|なしに|それは嫌|それはいや|やっぱ|ほかの|別の方法|別の案|先生を呼|絵に描/.test(raw))active=false;
+ }
+ return active;
+}
+const uncertainReply=t=>unsure(t)||/^(?:よく|まだ|ちょっと|ぜんぜん|全然)?(?:分か|わか|分)(?:らない|んない|らん|りません|らなかった)(?:なあ|な|よ|や|です|んだ|かも|けど)?[ぁー。!？?]*$/.test(t);
+const rejectsHelp=/(?:手伝|てつだ|助け|たすけ|結ん|むすん|直し|なおし)[^。！？け]{0,9}(?:いらない|要らない|いらな|くない|なくて|わない|ほしくない|欲しくない|しない|ないで|いらん)|(?:自分|じぶん)で(?:やる|できる|やりたい|したい)から(?:いい|大丈夫)/;
+const declinesPhoto=/(?:写真|しゃしん|撮|とら).{0,8}(?:いらな|いや|嫌|だめ|ダメ|やめ|できな|無理|ない|なく|しません)/;
+function feelingOf(t){
+ const result=[];
+ for(const [re,name] of feelings){
+  const hit=t.match(re);
+  if(!hit)continue;
+  const rest=t.slice(hit.index+hit[0].length);
+  if(/^(?:って|て|ては|く|そうじゃ|そうでは|くは|じゃ|では|ってい|っては|ってるんじゃ|っているんじゃ|ってるわけじゃ|いわけじゃ|してい|そうでも)?(?:ない|なかった|なく|ません|ないよ)/.test(rest))continue;
+  result.push(name);
+ }
+ return result.sort((x,y)=>t.search(feelings.find(f=>f[1]===x)[0])-t.search(feelings.find(f=>f[1]===y)[0]));
+}
+function respond(n,t,a,b){
+ const end=n===questions.length-1;
+ const prior=questions[n-1];
+ const older=answers.slice(0,n-1).map(meaning);
+ const labels=feelingOf(t);
+ const mentionsBoth=/(男の子|おとこのこ)/.test(t)&&/(女の子|おんなのこ)/.test(t);
+ if(index===21&&/ありがと|感謝|嬉し|うれし/.test(older.join('')+t)&&/やりたかった|したかった|残念|悲し|悔し/.test(older.join('')+t))return;
+ if(index===36&&end&&/紙|書く|書い/.test(t))return;
+ if(index===41&&inRole&&n===3&&own.test(older[1])&&/結|むす|手伝|てつだ/.test(t)&&!rejectsHelp.test(t))return;
+ if(index===3&&older.some(photo)&&/やめ|なしに|やだ|それは嫌|それはいや|やっぱ|ほかの|別の方法|別の案|ほかに/.test(answers[n-1])&&!photo(t)&&!/先生|せんせい|絵|描/.test(t))
+  return 'ほかに、どんな方法(ほうほう)を試(ため)してみたい？';
+ if(mentionsBoth){
+  const parts=t.split(/(男の子|女の子|おとこのこ|おんなのこ)/);
+  const people=[];
+  for(let j=1;j<parts.length;j+=2){
+   if(/^[のをに]/.test(parts[j+1]))continue;
+   const state=feelingOf(parts[j+1])[0];
+   if(state)people.push([/男|おとこ/.test(parts[j])?boy:girl,state]);
+  }
+  if(people.length===2&&people[0][0]!==people[1][0]){
+   if(people[0][1]===people[1][1])return '二人(ふたり)がそう感(かん)じた理由(りゆう)も同(おな)じかな？';
+   return people[0][0]+'と'+people[1][0]+'の気持(きも)ちが違(ちが)うのは、なぜかな？';
+  }
+  if(people.length===1&&/ない|なく|なかった|ません/.test(t))
+   return people[0][0]+'のどこを見(み)て「'+people[0][1]+'」と思(おも)った？';
+ }
+ if(!mentionsBoth&&labels.length===1&&/男の子|女の子|おとこのこ|おんなのこ/.test(t)&&/じゃなくて|ではなくて|やっぱ/.test(answers[n-1]))
+  return (/男の子|おとこのこ/.test(t)?boy:girl)+'のどこを見(み)て「'+labels[0]+'」と思(おも)った？';
+ if(!mentionsBoth&&labels.length===1&&/けど|ない|なく|なかった|ません/.test(t)&&!/(から|ので|せいで)/.test(t))
+  return '「'+labels[0]+'」と思(おも)った手掛(てが)かりはどこ？';
+ if(n===1&&own.test(t)&&/たい|やる|できる/.test(t)&&!/ない|なく/.test(t))
+  return '自分(じぶん)でやってみたいことは、どこまでかな？';
+ if(/泣いて|ないてる|泣きそう|涙|なみだ/.test(t)&&!/泣いてない|泣いていない|泣きそうじゃない/.test(t))
+  return '涙(なみだ)が出(で)そうになったのは、何(なに)があったからかな？';
+ if(n>1&&/^(?:いいよ|うんいいよ|お願い|おねがい)[。!]*$/.test(t)&&/返事|聞\(|言\(/.test(prior))
+  return 'その返事(へんじ)を聞(き)いたら、相手(あいて)はどうするかな？';
+
+ if(/(?:ぼく|僕|私|わたし|おれ|俺|自分)も|前に|まえに/.test(t)&&/同じ|おなじ|あった|だった|された|やった|ことある|ことがある/.test(t))
+  return 'その時(とき)、どんなことをしてほしかった？';
+ if(/何もしない|なにもしない|そっとし|見守|みまも|待つ|待ってみ|まってみ|少し待|ちょっとまつ|ちょっと待/.test(t)&&!/待たない|待つのは嫌|待ってほしい|待つのをやめ/.test(t))
+  return 'どんな様子(ようす)になったら、声(こえ)を掛(か)ける？';
+ if(rejectsHelp.test(t)||/手を出さない|手を出してほしくない/.test(t))
+  return /ほしくな|ないで|いらな|要らな/.test(t)?'自分(じぶん)でやりたいことを、どう伝(つた)える？':'手(て)を出(だ)さずに、何(なに)ができそう？';
+ if(/困って(?:い|は|いは)?な|こまって(?:い|は)?な|困ってるんじゃ|っているんじゃ|ってるわけじゃな/.test(t))
+  return own.test(t)?'自分(じぶん)でやりたいと、どこを見(み)て思(おも)った？':'困(こま)っていないと分(わ)かる手掛(てが)かりはどこ？';
+ if(index===3&&/先生|せんせい/.test(t)&&/呼|よぶ|よび|来てもら/.test(t))return '先生(せんせい)が来(く)るまで、何(なに)をしておく？';
+ if(index===3&&/絵|えに/.test(t)&&/描|かこ|かく/.test(t))return 'お城(しろ)のどこを絵(え)に残(のこ)したい？';
+ if(index===3&&declinesPhoto.test(t))return '写真(しゃしん)を使(つか)わずに、お城(しろ)を見(み)せる方法(ほうほう)はある？';
+ if(/じゃんけん|ジャンケン|ジャン拳|順番|じゅんばん|交代|こうたい|くじ引/.test(t)&&!/しない|やめ|いや|嫌|だめ|ダメ/.test(t))
+  return /じゃんけん|ジャン|くじ/.test(t)?'負(ま)けた人(ひと)にも、やってみる番(ばん)はある？':'最初(さいしょ)の人(ひと)はどう決(き)めようか？';
+ if(index===7&&/合体|がったい|組み合わせ|一つの絵/.test(t))return 'ロケットとチョウ、両方(りょうほう)のどこを残(のこ)したい？';
+ if(index===18&&/おかわり|お代わり/.test(t))return 'おかわりがあるか、誰(だれ)に聞(き)いてみようか？';
+ if(labels.length>=2){
+  if(/二人|ふたり|一人|ひとり|別の子|もう一人/.test(t))return 'それぞれ、何(なに)があってそう感(かん)じたのかな？';
+  return '「'+labels[0]+'」と「'+labels[1]+'」。同(おな)じ人(ひと)の気持(きも)ちかな？';
+ }
+ if(/から|ので|せいで/.test(t)&&labels.length&&n<=3)
+  return 'そんな時(とき)、周(まわ)りの人(ひと)にどうしてほしい？';
+ if(/(?:悲し|かなしい|うれし|嬉し|楽しく|たのしく|悔し|くやし|さびし|寂し|おこって|怒って)(?:く|くは|いわけじゃ|いんじゃ|いとは思わ|い)?(?:ない|なかった|なく)/.test(t)&&!labels.length)
+  return 'どんな気持(きも)ちの方(ほう)が近(ちか)いかな？';
+ if(n===1&&/好き|すき|大好き/.test(t))return '絵(え)の中(なか)で、それを思(おも)い出(だ)したのはどこ？';
+ if(n===1&&!inRole&&/たい|しよう|してみる|すれば|にする|作る|つくる|あげる|ればいい/.test(t)&&!labels.length&&!mentionsBoth&&!photo(t))
+  return a+'は、その考(かんが)えを聞(き)いてどう思(おも)うかな？';
+ if(n===2&&prior.includes('その考(かんが)え'))return b+'なら、同(おな)じように思(おも)うかな？';
+ if(n>=2&&/そう思う|そうだよ|たぶん|多分|そうかも/.test(t)&&!end)return 'そう思(おも)った手掛(てが)かりを一(ひと)つ教(おし)えて。';
+ if(!end&&/かな[?？。]?$|[?？]$|のかな$/.test(t)&&!/手伝|てつだ|大丈夫|いい|どうしたい|聞|きく/.test(t))
+  return 'それを確(たし)かめるには、誰(だれ)に何(なに)を聞(き)こうか？';
+}
+function nextPrompt(n){
+ const t=meaning(answers[n-1]);
+ const [[a],[b]]=rolePair();
+ const previous=questions.slice(0,n);
+ if((!inRole||n>=3)&&!uncertainReply(t)){
+  const reply=respond(n,t,a,b);
+  if(reply&&!previous.includes(reply))return reply;
+ }
+ const fallback=plannedPrompt(n);
+ if(!previous.includes(fallback)||inRole&&n<3)return fallback;
+ return [a+'が今(いま)いちばん聞(き)きたいことは何(なに)かな？',b+'なら、次(つぎ)に何(なに)をする？',baseQuestions[n]].find(q=>!previous.includes(q))||fallback;
+}
+function plannedPrompt(n){
+ const t=meaning(answers[n-1]);
+ const [[a],[b]]=rolePair();
+ const end=n===questions.length-1;
+ const stuck=uncertainReply(t);
+ if(inRole&&n<3)return baseQuestions[n];
+ if(stuck){
+  if(inRole&&end&&questions[n-1].includes('返事'))return '「うん」「今(いま)はいいよ」。君(きみ)の気持(きも)ちに近(ちか)いのはどっち？ ほかの返事(へんじ)でもいいよ。';
+  if(inRole&&n===3)return a+'と'+b+'、どちらの気持(きも)ちが分(わ)かりそう？';
+  if(n===1)return a+'は、何(なに)をしている？';
+  if(n===2)return b+'は、どこを見(み)ているかな？';
+  if(end)return a+'に、ひとこと声(こえ)を掛(か)けるなら？';
+  if(n===3)return a+'と'+b+'、どちらと話(はな)してみたい？';
+  if(n===4)return a+'のそばに行(い)ったら、何(なん)て言(い)う？';
+  return b+'にも聞(き)いてみたいことはある？';
+ }
+  if(end&&questions[n-1].includes('どちら')&&!stuck){
+  const namedB=t.includes(b.replace(annotated,'$1'))||/後の子|後者|二人目|ふたりめ|2人目/.test(t);
+  const namedA=t.includes(a.replace(annotated,'$1'))||/最初の子|前者|一人目|ひとりめ|1人目/.test(t);
+  if(namedA!==namedB)return (namedB?b:a)+'に何(なん)て声(こえ)を掛(か)けたい？';
+  return '今(いま)選(えら)んだ人(ひと)と、どんな話(はなし)をしたい？';
+ }
+ if(index===21&&/ありがと|感謝|助か|うれし|嬉し/.test(answers.slice(0,n).join(''))&&/やりたかった|したかった|残念|悲し|悔し/.test(answers.slice(0,n).join(''))){
+  const both='「ありがとう」の後(あと)に、やりたかった気持(きも)ちをどう伝(つた)える？';
+  if(!questions.slice(0,n).includes(both))return both;
+  if(end)return '明日(あした)の水(みず)やりは、二人(ふたり)でどう決(き)める？';
+ }
+ if(index===21&&!inRole&&n===2&&/先に|当番|やられ/.test(t))return '先(さき)に水(みず)をあげた子(こ)は、何(なに)を考(かんが)えていたのかな？';
+ if(index===36&&!inRole){
+  if(n===1&&/挙げ|あげ|上げ/.test(t))return '手(て)を挙(あ)げなかった理由(りゆう)は、何(なに)が考(かんが)えられる？';
+  if(n===2&&/たい|嫌|いや/.test(t))return 'ほかにも、手(て)を挙(あ)げない理由(りゆう)はあるかな？';
+  if(end&&/紙|書く|書い/.test(t))return '紙(かみ)に書(か)くとき、名前(なまえ)はあった方(ほう)がいい？ どうして？';
+ }
+ if(level===1&&!end&&n>=3&&!questions.slice(0,n).some(q=>q.includes('気持(きも)ちも'))&&/けど|のに|でも|一方/.test(t))return 'ほかの気持(きも)ちも混(ま)ざっているかな？';
+ if(inRole&&end&&level===1&&/二人とも|ふたりとも|どちらも/.test(t))
+  return a+'と'+b+'で、一緒(いっしょ)にできそうなことはある？';
+ if(index===3&&activePhoto(n)){
+  const opts=[rethink[4],'お城(しろ)を残(のこ)すと、掃除(そうじ)の何(なに)が難(むずか)しくなる？','先生(せんせい)に今(いま)すぐ聞(き)けるなら、何(なん)て聞(き)く？','掃除(そうじ)をしている人(ひと)には、どう相談(そうだん)する？','五分(ごふん)でできることは何(なに)かな？'];
+  if(end)return 'みんなで最初(さいしょ)にすることを、どう決(き)めようか？';
+  return opts.find(q=>!questions.slice(0,n).includes(q))||baseQuestions[n];
+ }
+ if(level===2&&end){
+  if(index===3)return '「今(いま)すぐ片付(かたづ)けて」と言(い)われたら、どうする？';
+  return rethink[index+1];
+ }
+ if(inRole){
+  if(n===3&&level===0&&!/聞|きい|手伝|てつだ|自分|できる|いい|大丈夫|おうか|どうしたい/.test(t))
+   return '二人(ふたり)の気持(きも)ちは、似(に)ているかな？';
+  if(end&&/いいよ|お願い|いらない|やめて|やだ|いやだ/.test(t))
+   return b+'なら、その返事(へんじ)を聞(き)いてどうする？';
+  return roleFollow(n);
+ }
+ if(n===3&&level===0&&questions[2].includes('どこを見'))return b+'のそばで、君(きみ)も同(おな)じ所(ところ)を見(み)たら何(なに)が見(み)える？';
+ if(n===1&&index===0&&/汽車|きしゃ|電車|でんしゃ|車輪|しゃりん/.test(t)&&t.length<10)
+  return '汽車(きしゃ)のどこが気(き)になった？';
+ if(n===1&&level>0&&/けど|のに|一方|たい子|たい人|でも/.test(t))
+  return a+'が一番(いちばん)大事(だいじ)にしたいことは何(なに)かな？';
+ if(n===2&&questions[1].includes('一番(いちばん)大事'))return b+'なら、何(なに)を大事(だいじ)にする？';
+ if(n===3&&questions[2].includes('大事(だいじ)にする'))return '二人(ふたり)の考(かんが)えで、同(おな)じ所(ところ)はある？';
+ if(level===0&&end){
+  if(/おうか|いい[？?]|聞く|聞い|きいて|大丈夫/.test(t))return a+'が「ううん」と答(こた)えたら、どうする？';
+  if(index===41&&own.test(t))return '男(おとこ)の子(こ)が自分(じぶん)で結(むす)ぶ間(あいだ)、君(きみ)はどうする？';
+  if(/待つ|見守|まって/.test(t))return 'どんな様子(ようす)になったら、声(こえ)を掛(か)ける？';
+  return a+'に、君(きみ)なら何(なん)て言(い)う？';
+ }
+ return followUp(n);
+}
+
 function advance(){
  const next=step+1;
  if(previousAnswers[step]!==answers[step]){
@@ -1192,16 +1581,18 @@ function advance(){
    answers[i]='';
    previousAnswers[i]=undefined;
   }
-  questions[next]=followUp(next);
+  questions[next]=nextPrompt(next);
  }
  step=next;
  ask();
 }
 
 function ask(){log('prompt',step);show('dialog');
- intro.hidden=step===0;
+ intro.hidden=inRole||step===0;
+ el('cueText').hidden=true;el('cue').setAttribute('aria-expanded','false');
+ compareRoles();
  el('back').innerHTML=step===0?'ヒントへ':'<ruby>戻<rt>もど</rt></ruby>る';
- el('phase').innerHTML=(step+1)+' / '+questions.length+'　'+written(step===0?'えの ばめん':'きみの かんがえ');
+ el('phase').innerHTML=(step+1)+' / '+questions.length+'　'+written(inRole?['場面(ばめん)', '一人目(ひとりめ)','二人目(ふたりめ)','比(くら)べよう','どうする？'][step]:step===0?'えの ばめん':'きみの かんがえ');
  speak(questions[step]);
  el('prompt').innerHTML=written(questions[step]);answerBox.value=answers[step];fitAnswer();el('next').innerHTML=written(step===questions.length-1?'ふりかえる':'つぎへ');}
 function explore(){
@@ -1254,7 +1645,13 @@ function openScene(nextIndex){
  picture.src=url;
  picture.alt='ともだちの ようす';
  intro.innerHTML=written(name+'は、'+relation);
- questions=['この えは、どんな えだと おもう？', ...(scenes[index][4] || originalQuestions.map(q=>q.replace('こうたくん',name)))];
+ questions=['この絵(え)で、何(なに)が起(お)きているかな？', ...(scenes[index][4] || originalQuestions.map(q=>q.replace('こうたくん',name)))];
+ inRole=mode==='rolesOnly'||(mode==='mixed'&&turn===1);
+ if(inRole){
+  roles=rolePair();
+  questions=roleQuestions();
+ }
+ if(!inRole&&level===0)questions=questions.slice(0,5);
  baseQuestions=questions.slice();
  previousAnswers=[];
  answers=questions.map(()=>'');
@@ -1277,6 +1674,14 @@ function writeLocal(key,value){
  try{localStorage.setItem(key,JSON.stringify(value))}
  catch{el('warning').innerHTML='<ruby>端末<rt>たんまつ</rt></ruby>に<ruby>保存<rt>ほぞん</rt></ruby>できません。<ruby>画面<rt>がめん</rt></ruby>を<ruby>閉<rt>と</rt></ruby>じる<ruby>前<rt>まえ</rt></ruby>にログを<ruby>保存<rt>ほぞん</rt></ruby>してください。'}
 }
+let logTimer=null;
+function flushLogs(){
+ if(logTimer===null)return;
+ clearTimeout(logTimer);logTimer=null;
+ writeLocal('doutoku.ui.v1',logs);
+}
+window.addEventListener('pagehide',flushLogs);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushLogs()});
 const logs=readLocal('doutoku.ui.v1',[]);
 const medals=readLocal('doutoku.medals.v1',[0,0,0]);
 let startTime=performance.now();
@@ -1284,7 +1689,8 @@ function log(event,value=null){
  logs.push({at:new Date().toISOString(),event,value,scene:active?index+1:null,
  level:active?level+1:null,turn:active?turn+1:null,elapsed_ms:Math.round(performance.now()-startTime)});
  if(logs.length>500) logs.shift();
- writeLocal('doutoku.ui.v1',logs);
+ if(logTimer===null)logTimer=setTimeout(flushLogs,120);
+ if(event==='finish'||event==='exit'||event==='medal')flushLogs();
 }
 el('export').onclick=()=>{
  const link=document.createElement('a');
@@ -1325,6 +1731,7 @@ function begin(){
  finished=false;
  startTime=performance.now();
  log('open',innerWidth);
+ log('viewpoint',inRole?'roles':'observer');
  el('progress').innerHTML=written(groups[level].name+'　'+(turn+1)+' / 2');
  el('medal').innerHTML=written('');
  el('status').innerHTML=written('');
