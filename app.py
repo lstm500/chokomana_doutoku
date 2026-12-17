@@ -1692,15 +1692,20 @@ function home(){
   el('levels').append(button);
  });
 }
+// 出題の優先（2026-12-17、ちょこまな共通）：まだやったことない場面を先に出す。全部やったことがあれば、いちばん前にやった場面から出す。
+// （道徳は正解・不正解がないので、まちがえた問題・正解率による優先はない）
+function cmDone(){const v=readLocal('doutoku.done.v2',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+function cmFresh(list){const done=cmDone(),fresh=list.filter(k=>!(k in done));if(fresh.length)return fresh;const oldest=Math.min(...list.map(k=>done[k]));return list.filter(k=>done[k]===oldest)}
 function start(i){
  level=i;
  const pool=groups[i].numbers.map(n=>n-1);
  // Each random pair includes at least one collision of goals.
  const conflicts=new Set([3,4,6,7,9,10,11,14,16,17,19,21,26,27,31,32,35,36,38,39,41,42]);
- const candidates=pool.filter(k=>k>=42||conflicts.has(k+1));
+ const candidates=cmFresh(pool.filter(k=>k>=42||conflicts.has(k+1)));
  const pick=candidates[Math.floor(Math.random()*candidates.length)];
  pair=[pick];pool.splice(pool.indexOf(pick),1);
- pair.push(pool[Math.floor(Math.random()*pool.length)]);
+ const second=cmFresh(pool);
+ pair.push(second[Math.floor(Math.random()*second.length)]);
  if(Math.random()<.5)pair.reverse();
  turn=0;
  active=true;
@@ -1731,6 +1736,7 @@ function finish(){
  if(finished||!observed.size)return;
  finished=true;
  log('finish',observed.size);
+ const doneMap=cmDone();doneMap[index]=Date.now();writeLocal('doutoku.done.v2',doneMap);
  complete();
  if(turn===1){
   medals[level]++;
@@ -1751,7 +1757,7 @@ el('more').onclick=()=>{
  openScene(pair[1]);
 };
 el('skip').onclick=()=>{
- const other=groups[level].numbers.map(n=>n-1).filter(n=>!pair.includes(n));
+ const other=cmFresh(groups[level].numbers.map(n=>n-1).filter(n=>!pair.includes(n)));
  openScene(other[Math.floor(Math.random()*other.length)]);
 };
 initChat();home();
