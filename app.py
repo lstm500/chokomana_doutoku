@@ -189,11 +189,23 @@ def handle_dialogue():
     result["archive"]=save_turn(event,result)
     st.session_state.chat_result=result
 
-@st.cache_resource(show_spinner=False)
-def chat_assets(version,_page,_images):
+# 2026-12-22：絵（約5.7MB）を画面に埋め込まず、1枚ずつのファイルで配る。ブラウザが覚えるので、2回目からは読み直さない。
+@st.cache_resource(max_entries=1, show_spinner=False)
+def art_component(art_digest,_images):
+    folder=Path(tempfile.mkdtemp(prefix="doutoku_art_"))
+    (folder/"index.html").write_text("<!doctype html>",encoding="utf-8")
+    for name,data in _images.items():
+        (folder/(name.strip("_")+".webp")).write_bytes(base64.b64decode(data.split(",",1)[1]))
+    return components.declare_component("doutoku_art_"+art_digest[:16],path=str(folder)).name
+
+def page_with_art(source,prefix):
+    base=prefix+art_component(digest,images)+"/" if images else ""
+    return re.sub(r"__ART_[0-9]+__",lambda m:base+m.group().strip("_")+".webp" if m.group() in images else "data:,",source)
+
+@st.cache_resource(max_entries=4, show_spinner=False)
+def chat_assets(version,_page):
     folder=Path(tempfile.mkdtemp(prefix="doutoku_"))
-    html=re.sub(r"__ART_[0-9]+__",lambda m:_images.get(m.group(),"data:,"),_page)
-    (folder/"index.html").write_text(html,encoding="utf-8")
+    (folder/"index.html").write_text(_page,encoding="utf-8")
     return str(folder)
 
 page = r"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
@@ -1580,6 +1592,8 @@ new ResizeObserver(()=>parent.postMessage({isStreamlitMessage:true,type:'streaml
 const picture=document.querySelector('img');
 const intro=document.querySelector('#dialog p');
 const titles=bank.map(r=>r[0]);const art=["__ART_1__", "__ART_2__", "__ART_3__", "__ART_4__", "__ART_5__", "__ART_6__", "__ART_7__", "__ART_8__", "__ART_9__", "__ART_10__", "__ART_11__", "__ART_12__", "__ART_13__", "__ART_14__", "__ART_15__", "__ART_16__", "__ART_17__", "__ART_18__", "__ART_19__", "__ART_20__", "__ART_21__", "__ART_22__", "__ART_23__", "__ART_24__", "__ART_25__", "__ART_26__", "__ART_27__", "__ART_28__", "__ART_29__", "__ART_30__", "__ART_31__", "__ART_32__", "__ART_33__", "__ART_34__", "__ART_35__", "__ART_36__", "__ART_37__", "__ART_38__", "__ART_39__", "__ART_40__", "__ART_41__", "__ART_42__", "__ART_43__", "__ART_44__", "__ART_45__", "__ART_46__", "__ART_47__", "__ART_48__", "__ART_49__", "__ART_50__", "__ART_51__", "__ART_52__", "__ART_53__", "__ART_54__"];
+// 画面が出たあと、絵を1枚ずつ先に読んでおく（場面を切りかえたときに待たせない）。
+addEventListener('load',()=>{let n=0;const next=()=>{if(n>=art.length)return;const i=new Image();i.onload=i.onerror=()=>setTimeout(next,30);i.src=art[n++]};setTimeout(next,500)});
 const picker=el('pick');
 picker.add(new Option('絵（え）を選（えら）ぶ',''));
 titles.forEach((title,i)=>picker.add(new Option((i+1)+'　'+optionTitle(title),String(i))));
@@ -1766,10 +1780,11 @@ initChat();home();
 """.replace("__CONNECTION__", json.dumps(connection))
 page = page.replace("__NO_IMAGES__", json.dumps(not images)).replace("__CHAT_ON__",json.dumps(ai_enabled))
 if ai_enabled:
+    page=page_with_art(page,"../")
     version=hashlib.sha256(page.encode()).hexdigest()[:16]
-    folder=chat_assets(version,page,images)
+    folder=chat_assets(version,page)
     widget=components.declare_component("doutoku_"+version,path=folder)
     widget(key="doutoku_chat",default=None,on_change=handle_dialogue,result=st.session_state.get("chat_result"))
 else:
-    page = re.sub(r"__ART_[0-9]+__", lambda match: images.get(match.group(), 'data:,'), page)
+    page = page_with_art(page, "component/")
     components.html(page, height=800, scrolling=True)
