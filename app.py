@@ -539,6 +539,9 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 #review p{padding:6px 9px;border-radius:10px;background:#eaf4ec}#review p:nth-child(even){background:#fff0cc}
 #chatHistory p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #ddd;padding:8px 0;line-height:1.65}
 #chatArchive{font-size:16px}#chatHistory summary{color:#285042;font-weight:bold}#chatArchive button{font-size:15px}
+#careless{background:#ffe3d6;border:2px solid #b5522b;border-radius:12px;padding:8px 10px;margin:6px 0}
+#dialog #carelessText{font-size:18px;color:#7a2c10;font-weight:600;line-height:1.9}
+#careless button{min-height:48px}#carelessEnd{background:#eee8da;color:#24473a}
 #parentTopics{font-size:16px;overflow-wrap:anywhere}
 #topicList>details{border-top:1px solid #ddd}
 #topicList p{white-space:pre-wrap}
@@ -551,7 +554,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 <h1><ruby>絵<rt>え</rt></ruby>を<ruby>見<rt>み</rt></ruby>て、<ruby>話<rt>はな</rt></ruby>そう</h1>
 <p>１<ruby>回<rt>かい</rt></ruby>２<ruby>問<rt>もん</rt></ruby>　<span id="count"></span></p>
 <div id="chatInfo"></div><div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div><p hidden id="chatNote"></p>
-<details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、ひとことずつでも、お<ruby>話<rt>はなし</rt></ruby>してふりかえると１<ruby>枚<rt>まい</rt></ruby>。ヒントはつかわなくてもいいよ。</details>
+<details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、ひとことずつでも、お<ruby>話<rt>はなし</rt></ruby>してふりかえると１<ruby>枚<rt>まい</rt></ruby>。ヒントを<ruby>見<rt>み</rt></ruby>ないで<ruby>終<rt>お</rt></ruby>わった<ruby>絵<rt>え</rt></ruby>があると、<ruby>白<rt>しろ</rt></ruby>メダルになるよ。</details>
 <details id="parentTopics"><summary>保護者用・日々の気付き</summary>
 <p>お子さんが自分から話したことに印を付けられます。複数選択でき、もう一度押すと外れます。空欄でも構いません。</p>
 <p>このブラウザーで更新後に終えた直近500場面。記入したテーマは端末内だけに保存し、対話や出題には使いません。練習モードの発言は保存しません。</p>
@@ -566,7 +569,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 <section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="reflect">🎤 <ruby>話<rt>はな</rt></ruby>す</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
 <section id="dialog" hidden><p></p><div class="voiceRow"><div id="phase"></div><button id="cue" aria-expanded="false" aria-controls="cueText">ヒント</button><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><div hidden id="compare"></div><div id="justSaid" hidden></div><h2 id="prompt" aria-live="polite"></h2>
 <div id="cueText" hidden></div><div id="chatRoles" hidden><button id="who0"></button><button id="who1"></button><button id="who2"></button></div><small id="logIssue" hidden>端末に記録できません。画面を閉じる前にトップの会話ログを保存してください。</small><div id="chatStatus" role="status" hidden></div><textarea placeholder="🎤 はなすか、もじをいれてね" id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
-<div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div><button id="wrapUp" hidden>ここまでを<ruby>振<rt>ふ</rt></ruby>り<ruby>返<rt>かえ</rt></ruby>る</button></section>
+<div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div><button id="wrapUp" hidden>ここまでを<ruby>振<rt>ふ</rt></ruby>り<ruby>返<rt>かえ</rt></ruby>る</button><div id="careless" role="alert" hidden><p id="carelessText"></p><button id="carelessHint">ヒントを<ruby>見<rt>み</rt></ruby>る</button><button id="carelessEnd">このまま<ruby>終<rt>お</rt></ruby>わる</button></div></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
 if(typeof Element!=='undefined'&&!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent="";this.append(...items)};
@@ -1410,7 +1413,7 @@ function complete() {
     el('status').innerHTML=written('れんしゅうモード（きろくなし）');
     return;
   }
-  pending = {p_attempt: crypto.randomUUID(), p_scene: index + 1, p_observed: observed.size};
+  pending = {p_attempt: crypto.randomUUID(), p_scene: index + 1, p_observed: openedHints.size};
   save(pending);
 }
 el('retry').onclick = () => { if (pending) save(pending); };
@@ -1442,6 +1445,7 @@ function hasAnswer(){return /[\p{L}\p{N}]/u.test(answerBox.value)}
 function syncNext(){
  el('next').disabled=advanceAfterSpeech||!hasAnswer()||!!chatPending;
  el('wrapUp').hidden=!chatTurns.length||hasAnswer()||!!chatPending||recording;
+ if(el('wrapUp').hidden)el('careless').hidden=true;
 }
 function resetMic(){
  advanceAfterSpeech=false;
@@ -1563,6 +1567,7 @@ function rolePair(){const [,a,b]=bank[index];return [[a],[b]]}
 let hintIndex=0,storySeen=false;
 function hintFor(){const i=hintIndex++%clues.length;openedHints.add(i);return clues[i][0]}
 el('cue').onclick=()=>{
+ el('careless').hidden=true;
  const box=el('cueText');
  box.hidden=!box.hidden;
  el('cue').setAttribute('aria-expanded',String(!box.hidden));
@@ -1751,8 +1756,17 @@ function chatEdit(){
  answers[chatTurns.length]=old.answer;
  chatDraw();
 }
-function chatReview(){
+// ヒントを1つも見ずに終えようとしたら、先に注意する（2026-12-30）。そのまま終えたら、その回は白メダル。
+const carelessText='ヒントを見(み)ないで終(お)わるのは、適当(てきとう)だよ。絵(え)をよく見(み)て、ヒントを確(たし)かめよう。このまま終(お)わると、白(しろ)メダルになるよ。';
+function chatReview(accepted){
  if(chatPending||finished||!chatTurns.length||hasAnswer()||listening||recording)return;
+ if(!openedHints.size&&accepted!==true){
+  log('careless_warning');
+  el('carelessText').innerHTML=written(carelessText);
+  el('careless').hidden=false;el('wrapUp').hidden=true;
+  speak(carelessText);
+  return;
+ }
  show('done');finish();
  const box=el('review');box.replaceChildren();
  const first=document.createElement('p');first.innerHTML=chatText(questions[0]);box.append(first);
@@ -1765,7 +1779,9 @@ function chatReview(){
 }
 function initChat(){
  initArchive();
- el('wrapUp').onclick=chatReview;
+ el('wrapUp').onclick=()=>chatReview();
+ el('carelessHint').onclick=()=>{el('cue').click();syncNext()};
+ el('carelessEnd').onclick=()=>{log('careless_end');chatReview(true)};
  for(let i=0;i<3;i++)el('who'+i).onclick=()=>selectSpeaker(i);
  el('chatInfo').innerHTML=chatText(chatOn?'AIと対話(たいわ)　気付(きづ)いたことを話(はな)そう':'練習(れんしゅう)モード　AIは未接続(みせつぞく)です');
  if(!chatOn)return;
@@ -1839,10 +1855,10 @@ function nearestHint(e){
  const distances=bank[index][7].map(([,a,b])=>Math.hypot(a-x,b-y));
  const d=Math.min(...distances);
  if(d<=16)document.querySelector('.clue'+distances.indexOf(d)).click();
- else {log('miss',[Math.round(x),Math.round(y)]);el('caption').innerHTML=written('ここにはヒントがないけど、そのまま話(はな)せるよ。');}
+ else {log('miss',[Math.round(x),Math.round(y)]);el('caption').innerHTML=written('ここにはヒントがないよ。他(ほか)の所(ところ)もタップしてみてね。');}
 }
 picture.onclick=nearestHint;
-const guidance='そのまま話(はな)せるよ。ヒントは絵(え)をタップ。';
+const guidance='絵(え)をタップして、ヒントを見(み)てから話(はな)してね。';
 let level=0, pair=[], turn=0, finished=false, active=false;
 function readLocal(key,fallback){
  try{return JSON.parse(localStorage.getItem(key)) ?? fallback}
@@ -1862,6 +1878,8 @@ window.addEventListener('pagehide',flushLogs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushLogs()});
 const logs=readLocal('doutoku.ui.v1',[]);
 const medals=readLocal('doutoku.medals.v1',[0,0,0]);
+const whites=readLocal('doutoku.whites.v1',[0,0,0]);
+let careless=false;
 let startTime=performance.now();
 function log(event,value=null){
  logs.push({at:new Date().toISOString(),event,value,scene:active?index+1:null,
@@ -1950,13 +1968,13 @@ function home(){
  show('home');
  el('home').hidden=false;
  el('bar').hidden=true;
- el('count').innerHTML=written('🏅 '+medals.reduce((a,b)=>a+b,0)+' まい');
+ el('count').innerHTML=written('🏅 '+medals.reduce((a,b)=>a+b,0)+' まい　⚪ '+whites.reduce((a,b)=>a+b,0)+' まい');
  el('levels').replaceChildren();
  groups.forEach((g,i)=>{
   const button=document.createElement('button');
   button.className='level';
   button.disabled=__NO_IMAGES__;
-  button.innerHTML='<b>'+written(g.name)+'</b><span>🏅 '+medals[i]+'</span>';
+  button.innerHTML='<b>'+written(g.name)+'</b><span>🏅 '+medals[i]+'　⚪ '+whites[i]+'</span>';
   button.onclick=()=>start(i);
   el('levels').append(button);
  });
@@ -1977,6 +1995,7 @@ function start(i){
  pair.push(second[Math.floor(Math.random()*second.length)]);
  if(Math.random()<.5)pair.reverse();
  turn=0;
+ careless=false;
  active=true;
  el('home').hidden=true;
  el('bar').hidden=false;
@@ -2008,7 +2027,13 @@ function finish(){
  const doneMap=cmDone();doneMap[index]=Date.now();writeLocal('doutoku.done.v2',doneMap);
  complete();
  noteScene();
- if(turn===1){
+ if(!openedHints.size)careless=true;
+ if(turn===1&&careless){
+  whites[level]++;
+  writeLocal('doutoku.whites.v1',whites);
+  el('medal').innerHTML=written('⚪ ２問(もん)クリア。ヒントを見(み)ないで終(お)わった絵(え)があるから、白(しろ)メダルだよ。');
+  log('medal','white');
+ }else if(turn===1){
   medals[level]++;
   writeLocal('doutoku.medals.v1',medals);
   el('medal').innerHTML=written('🏅 ２もん クリア！ メダルを １まい もらったよ');
