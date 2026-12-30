@@ -15,7 +15,20 @@ try:
 except FileNotFoundError:
     settings = {}
 
-url = settings.get("url", "").strip().rstrip("/")
+# ほかのちょこまなアプリと同じ名前の設定（SUPABASE_URL など）も、そのまま使えるようにする。
+def shared_setting(*names):
+    import os
+    for name in names:
+        try:
+            value = st.secrets.get(name)
+        except Exception:
+            value = None
+        value = value if isinstance(value, str) else os.getenv(name, "")
+        if value.strip():
+            return value.strip()
+    return ""
+
+url = (settings.get("url", "").strip() or shared_setting("SUPABASE_URL")).rstrip("/")
 key = settings.get("publishable_key", "").strip()
 connection = None
 if re.fullmatch(r"https://[a-z0-9-]+[.]supabase[.]co", url) and re.fullmatch(
@@ -71,11 +84,13 @@ from urllib.error import HTTPError
 
 try:
     ai_config = st.secrets.get("dialogue", {})
-    api_key = (ai_config.get("api_key") or st.secrets.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY", "")).strip()
 except FileNotFoundError:
-    ai_config, api_key = {}, ""
-ai_enabled = bool(api_key and ai_config.get("enabled") is True)
-ai_model = ai_config.get("model", "gpt-4.1-mini")
+    ai_config = {}
+api_key = (ai_config.get("api_key") or shared_setting("OPENAI_API_KEY")).strip()
+# APIキーがあればAI対話を使う。止めたいときは [dialogue] enabled = false。
+ai_enabled = bool(api_key and ai_config.get("enabled") is not False)
+# gpt-4.1-mini は 2027-01-14 に提供終了のため、OpenAIが後継に挙げる gpt-6-luna を使う（2026-12-30）。
+ai_model = ai_config.get("model", "gpt-6-luna")
 
 GUIDE = """あなたは6〜12歳の子と一枚の絵を一緒に見る対話相手。目的は子ども自身が気づき、考え、発見すること。決まった到達点や教訓はない。
 話題を決めるのは子ども。絵・開いたヒント・創作設定は、発言の指すものを理解するためだけに使う。ヒントを開いたことは興味や同意の証拠ではない。子どもが口にしていない人物、出来事、感情、問題、別の視点を自分から持ち出さない。設定は一例であり、求められたときだけ「このお話では」と区別する。子どもの創作も尊重する。
@@ -91,6 +106,15 @@ def scrub(text, limit):
     return re.sub(r"(?:私の名前は|僕の名前は|ぼくのなまえは|住所は|学校名は)[^、。\n]{1,40}", "＊＊＊", text)
 
 def generate_dialogue(event):
+    # 返事が決まりに合わないときは、1回だけ作り直す。
+    try:
+        return request_dialogue(event)
+    except ValueError as exc:
+        if str(exc) not in ("response","incomplete"):
+            raise
+    return request_dialogue(event)
+
+def request_dialogue(event):
     history=event["history"]
     if not isinstance(history,list) or not 1<=len(history)<=24:
         raise ValueError("size")
@@ -105,14 +129,16 @@ def generate_dialogue(event):
     prompt=json.dumps(context,ensure_ascii=False)
     if len(prompt)>16000:
         raise ValueError("size")
-    payload={"model":ai_model,"instructions":GUIDE,"input":prompt,"store":False,"max_output_tokens":320}
+    payload={"model":ai_model,"instructions":GUIDE,"input":prompt,"store":False,"max_output_tokens":600}
+    if ai_model.startswith("gpt-6"):
+        payload["reasoning"]={"effort":"none"}
     art=images.get(f"__ART_{event.get('scene_no')}__")
-    if art and ai_model.startswith(("gpt-4o","gpt-4.1","gpt-5")):
+    if art and ai_model.startswith(("gpt-4o","gpt-4.1","gpt-5","gpt-6")):
         payload["input"]=[{"role":"user","content":[{"type":"input_text","text":prompt},
             {"type":"input_image","image_url":art,"detail":"low"}]}]
     req=Request("https://api.openai.com/v1/responses",data=json.dumps(payload).encode(),
                 headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"})
-    with urlopen(req,timeout=15) as response:
+    with urlopen(req,timeout=10) as response:
         data=json.loads(response.read(200000))
     if data.get("status")!="completed":
         raise ValueError("incomplete")
@@ -120,7 +146,7 @@ def generate_dialogue(event):
                   for p in msg.get("content",[]) if p.get("type")=="output_text").strip()
     plain=re.sub(r"\([ぁ-ん]+\)","",reply)
     if (not reply or len(reply)>400 or not re.search(r"[ぁ-んァ-ヶ一-龥]",reply)
-        or re.search(r"[<>{}【】]|https?://|べき|しなければなりません|正解です|えらいね|偉いね|優しいね|そうするのが正しい",plain)
+        or re.search(r"[<>{}【】]|https?://|[るす]べき|しなければなりません|正解です|えらいね|偉いね|優しいね|そうするのが正しい",plain)
         or len(re.findall(r"[?？]",plain))>1
         or re.search(r"するべき|しなさい|しようね|しないとだめ|しなくちゃだめ|正しい答え|間違っているよ|優しい子だね|そうだね、偉い|きっと寂しい|に違いない|に決まっている|本名を|住所を教|学校名を教",plain)
         or plain in [h["相手"] for h in context["会話"]]):
@@ -130,7 +156,68 @@ def generate_dialogue(event):
 # Never include this credential in connection, the iframe or a downloadable log.
 import uuid
 archive_token = (settings.get("secret_key") or settings.get("service_role_key") or
-                 os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")).strip()
+                 shared_setting("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY")).strip()
+can_sync = bool(archive_token) and url == "https://keewulninyoeylgflshb.supabase.co"
+
+def insert_rows(table, conflict, rows, timeout=5):
+    headers={"apikey":archive_token,"Content-Type":"application/json",
+             "Prefer":"return=minimal,resolution=ignore-duplicates"}
+    if not archive_token.startswith("sb_secret_"):
+        headers["Authorization"]="Bearer "+archive_token
+    request=Request(url+"/rest/v1/"+table+"?on_conflict="+conflict,data=json.dumps(rows).encode(),headers=headers)
+    with urlopen(request,timeout=timeout) as response:
+        response.read()
+
+def sync_row(item):
+    from datetime import datetime
+    row_id=str(uuid.UUID(item["id"]))
+    conversation=str(uuid.UUID(item["conversation_id"]))
+    at=datetime.fromisoformat(item["at"].replace("Z","+00:00")).isoformat()
+    if item["kind"]=="done":
+        return "done",{"attempt_id":row_id,"scene_no":int(item["scene_no"]),"observed":int(item["observed"]),
+                       "completed_at":at,"conversation_id":conversation,"careless":item["careless"] is True}
+    previous=item.get("previous_id")
+    return "turn",{"request_id":row_id,"conversation_id":conversation,
+        "previous_id":str(uuid.UUID(previous)) if previous else None,"created_at":at,
+        "scene_no":int(item["scene_no"]),"scene_name":str(item["scene_name"])[:80],"level_no":int(item["level_no"]),
+        "mode":item["mode"],"turn_no":int(item["turn_no"]),"speaker":str(item["speaker"])[:80],
+        "prompt":str(item["prompt"])[:500],"user_text":str(item["user_text"])[:1500],
+        "ai_reply":None,"outcome":"practice","model":"none","careless":item["careless"] is True}
+
+def handle_sync(event):
+    # 端末にためた記録（練習モードの発言・場面の完了）をまとめて保存する。同じ記録は二重に入らない。
+    result={"id":event.get("id"),"saved":[],"bad":[]}
+    tables={"turn":("doutoku_dialogue_turns","request_id"),"done":("doutoku_completions","attempt_id")}
+    groups={"turn":[],"done":[]}
+    if can_sync and isinstance(event.get("rows"),list):
+        for item in event["rows"][:40]:
+            try:
+                kind,row=sync_row(item)
+                groups[kind].append((item["id"],row))
+            except Exception:
+                if isinstance(item,dict) and isinstance(item.get("id"),str):
+                    result["bad"].append(item["id"])
+        for kind,items in groups.items():
+            if not items:
+                continue
+            try:
+                insert_rows(*tables[kind],[row for _,row in items])
+                result["saved"]+=[i for i,_ in items]
+            except HTTPError as exc:
+                if exc.code!=400:
+                    continue
+                for i,row in items:   # 1件だけ形が合わないときに、ほかの記録まで失わないようにする
+                    try:
+                        insert_rows(*tables[kind],[row])
+                        result["saved"].append(i)
+                    except HTTPError as one:
+                        if one.code==400:
+                            result["bad"].append(i)
+                    except Exception:
+                        break
+            except Exception:
+                pass
+    st.session_state.sync_result=result
 
 def save_turn(event, result):
     if not archive_token or url != "https://keewulninyoeylgflshb.supabase.co":
@@ -144,7 +231,8 @@ def save_turn(event, result):
             "scene_no":event["scene_no"],"scene_name":event["scene_name"],
             "level_no":event["level"]+1,"mode":event["mode"],"turn_no":len(event["history"]),
             "speaker":latest["role"],"prompt":latest["prompt"],"user_text":latest["answer"],
-            "ai_reply":result.get("text"),"outcome":result.get("error","ok"),"model":ai_model
+            "ai_reply":result.get("text"),"outcome":result.get("error","ok"),"model":ai_model,
+            "careless":event.get("careless") is True
         }
         headers={"apikey":archive_token,"Content-Type":"application/json","Prefer":"return=minimal"}
         if not archive_token.startswith("sb_secret_"):
@@ -157,6 +245,9 @@ def save_turn(event, result):
 
 def handle_dialogue():
     event=st.session_state.get("doutoku_chat")
+    if isinstance(event,dict) and event.get("sync") is True:
+        handle_sync(event)
+        return
     if not ai_enabled or not isinstance(event,dict):
         return
     if event.get("clear") is True:
@@ -554,10 +645,10 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 <h1><ruby>絵<rt>え</rt></ruby>を<ruby>見<rt>み</rt></ruby>て、<ruby>話<rt>はな</rt></ruby>そう</h1>
 <p>１<ruby>回<rt>かい</rt></ruby>２<ruby>問<rt>もん</rt></ruby>　<span id="count"></span></p>
 <div id="chatInfo"></div><div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div><p hidden id="chatNote"></p>
-<details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、ひとことずつでも、お<ruby>話<rt>はなし</rt></ruby>してふりかえると１<ruby>枚<rt>まい</rt></ruby>。ヒントを<ruby>見<rt>み</rt></ruby>ないで<ruby>終<rt>お</rt></ruby>わった<ruby>絵<rt>え</rt></ruby>があると、<ruby>白<rt>しろ</rt></ruby>メダルになるよ。</details>
+<details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、ひとことずつでも、お<ruby>話<rt>はなし</rt></ruby>してふりかえると１<ruby>枚<rt>まい</rt></ruby>。ヒントを<ruby>見<rt>み</rt></ruby>ないで<ruby>終<rt>お</rt></ruby>わったり、<ruby>適当<rt>てきとう</rt></ruby>に<ruby>答<rt>こた</rt></ruby>えたりすると、<ruby>白<rt>しろ</rt></ruby>メダルになるよ。</details>
 <details id="parentTopics"><summary>保護者用・日々の気付き</summary>
 <p>お子さんが自分から話したことに印を付けられます。複数選択でき、もう一度押すと外れます。空欄でも構いません。</p>
-<p>このブラウザーで更新後に終えた直近500場面。記入したテーマは端末内だけに保存し、対話や出題には使いません。練習モードの発言は保存しません。</p>
+<p>このブラウザーで更新後に終えた直近500場面。記入したテーマは端末内だけに保存し、対話や出題には使いません。</p>
 <p id="topicIssue" hidden>端末に保存できませんでした。</p><div id="topicList"></div></details>
 <details hidden id="chatArchive"><summary><ruby>保護者用<rt>ほごしゃよう</rt></ruby>・<ruby>会話<rt>かいわ</rt></ruby>ログ</summary>
 このブラウザーの直近500件。時刻は日本時間です。音声は含みません。
@@ -1408,7 +1499,51 @@ async function save(record) {
     clearTimeout(timeout);
   }
 }
+// 記録は先に端末へためて、あとからまとめて送る。送れなかった分は、次の機会にもう一度送る（二重にはならない）。
+const syncOn=__SYNC_ON__;
+const outboxKey='doutoku.outbox.v1';
+let syncBatch=null,syncTimer=null,flushTimer=null;
+function outbox(){const v=readLocal(outboxKey,[]);return Array.isArray(v)?v.filter(x=>x&&typeof x.id==='string'):[]}
+function queueRecord(item){writeLocal(outboxKey,outbox().concat(item).slice(-500));flushSoon(600)}
+function flushSoon(ms){if(!syncOn)return;clearTimeout(flushTimer);flushTimer=setTimeout(flushOutbox,ms)}
+function flushOutbox(){
+ if(!syncOn||syncBatch)return;
+ if(chatPending){flushSoon(1500);return}
+ const rows=outbox().slice(0,40);
+ if(!rows.length)return;
+ syncBatch=turnID();
+ syncTimer=setTimeout(()=>{syncBatch=null;syncStatus(false)},15000);
+ parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:{sync:true,id:syncBatch,rows}},'*');
+}
+function syncReceive(result){
+ if(!syncBatch||!result||result.id!==syncBatch)return;
+ clearTimeout(syncTimer);syncBatch=null;
+ const saved=new Set(result.saved||[]),gone=new Set([...saved,...(result.bad||[])]);
+ const rest=outbox().filter(x=>!gone.has(x.id));
+ writeLocal(outboxKey,rest);
+ for(const row of archive.filter(x=>gone.has(x.id)))archiveTurn({...row,database:saved.has(row.id)?'saved':'failed'});
+ if(pending&&pending.outbox){
+  if(saved.has(pending.outbox))syncStatus(true);
+  else if(gone.has(pending.outbox)||!gone.size)syncStatus(false);
+ }
+ if(rest.length&&gone.size)flushSoon(200);
+}
+function syncStatus(ok){
+ if(!pending||!pending.outbox)return;
+ el('status').innerHTML=written(ok?'きろくしたよ':'ほぞんできませんでした');
+ el('retry').hidden=ok;
+ if(ok)pending=null;
+}
 function complete() {
+  if(syncOn||!connection){
+   const id=turnID();
+   queueRecord({kind:'done',id,conversation_id:conversationID,at:new Date().toISOString(),scene_no:index+1,observed:openedHints.size,careless:sceneCareless()});
+   if(!syncOn){el('status').innerHTML=written('れんしゅうモード（きろくなし）');return}
+   pending={outbox:id};
+   el('retry').hidden=true;
+   el('status').innerHTML=written('ほぞんちゅう…');
+   return;
+  }
   if (!connection || !crypto.randomUUID) {
     el('status').innerHTML=written('れんしゅうモード（きろくなし）');
     return;
@@ -1416,7 +1551,11 @@ function complete() {
   pending = {p_attempt: crypto.randomUUID(), p_scene: index + 1, p_observed: openedHints.size};
   save(pending);
 }
-el('retry').onclick = () => { if (pending) save(pending); };
+el('retry').onclick = () => {
+ if(!pending)return;
+ if(!pending.outbox){save(pending);return}
+ el('retry').hidden=true;el('status').innerHTML=written('ほぞんちゅう…');flushOutbox();
+};
 function speak(t){if(!window.speechSynthesis){log('voice_unavailable');return;} speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(annotated,'$2'));u.onerror=e=>log('voice_error',e.error);u.lang='ja-JP';u.rate=.9;speechSynthesis.speak(u)}
 function stop(){window.speechSynthesis?.cancel()}
 function spot(index,x,y,w,h){const b=document.createElement('button');b.className='spot';b.setAttribute('aria-label','絵（え）を調（しら）べる '+(index+1));Object.assign(b.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});b.onclick=e=>{if(e.detail>0)return nearestHint(e);log('tap',index);observed.delete(index);observed.add(index);openedHints.add(index);el('reflect').disabled=false;document.querySelectorAll('.clue'+index).forEach(n=>n.classList.add('seen'));el('caption').innerHTML=written(clues[index][0]);el('observe').hidden=false;speak(clues[index][0])};b.classList.add('clue'+index);el('scene').append(b)}
@@ -1662,7 +1801,7 @@ function captureAnswer(value){
  const row={id:value.id,conversation_id:conversationID,previous_id:value.previous_id,
   sent_at:new Date().toISOString(),scene_no:value.scene_no,scene_name:value.scene_name,
   level_no:level+1,mode:value.mode,turn_no:value.history.length,speaker:current.role,
-  prompt:current.prompt,user_text:current.answer,ai_reply:null,outcome:'pending',database:'unknown'};
+  prompt:current.prompt,user_text:current.answer,ai_reply:null,outcome:'pending',database:'unknown',careless:value.careless};
  archiveTurn(row);
  return row;
 }
@@ -1698,8 +1837,8 @@ function displayArchive(){
   for(const r of rows){
    const line=document.createElement('p');
    const status=r.database==='saved'?'DB保存済み':r.database==='failed'?'DB保存失敗':r.database==='local'?'端末のみ':'DB未確認';
-   const state=r.outcome==='pending'?'受信記録なし':'応答なし（'+r.outcome+'）';
-   line.textContent=stamp(r.sent_at)+'　'+r.turn_no+'往復目'+(seenTurns.has(r.turn_no)?'（言い直し・再送）':'')+'　'+status+'\n直前　'+r.prompt+'\n入力（'+r.speaker+'）　'+r.user_text+'\nAI　'+(r.ai_reply?plainWords(r.ai_reply):state);
+   const state=r.outcome==='practice'?'練習モード（返事なし）':r.outcome==='pending'?'受信記録なし':'応答なし（'+r.outcome+'）';
+   line.textContent=stamp(r.sent_at)+'　'+r.turn_no+'往復目'+(seenTurns.has(r.turn_no)?'（言い直し・再送）':'')+(r.careless?'　⚠適当の注意あり':'')+'　'+status+'\n直前　'+r.prompt+'\n入力（'+r.speaker+'）　'+r.user_text+'\nAI　'+(r.ai_reply?plainWords(r.ai_reply):state);
    seenTurns.add(r.turn_no);group.append(line);
   }
   panel.append(group);
@@ -1707,16 +1846,55 @@ function displayArchive(){
 }
 function initArchive(){
  archive=loadArchive();
- el('chatArchive').hidden=!chatOn&&!archive.length;
+ el('chatArchive').hidden=false;
  el('chatArchive').ontoggle=()=>{if(el('chatArchive').open)displayArchive()};
  el('exportAll').onclick=()=>exportArchive(archive);
 }
 
-function chatRequest(){
+// 明らかに適当な答えだけに注意する（2026-12-30）。「わからない」や短い一言は、考えた答えのこともあるので対象にしない。
+function tidy(text){return plainWords(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')}
+function answerIssue(text){
+ const said=tidy(text);
+ if(/^(わから|分から|わかんない|分かんない|おしまい|終わり|おわり)/.test(said))return '';
+ if(/^[ぁ-んァ-ヶーa-z]$/.test(said)||/^(.)\1{2,}$/u.test(said))return 'short';
+ const same=(a,b)=>{const core=t=>t.replace(/(だよ|だね|です|よ|ね)$/,'');return core(a)===core(b)};
+ const copied=[questions[step],...Array.from(openedHints,i=>clues[i][0])];
+ if(said.length>3&&copied.some(t=>same(tidy(t),said)||same(tidy(t.replace(annotated,'$2')),said)))return 'copy';
+ if(said.length>3&&chatTurns.some(t=>same(tidy(t.answer),said)))return 'repeat';
+ return '';
+}
+const issueText={
+ short:'一文字(ひともじ)や同(おな)じ音(おと)だけの答(こた)えは、適当(てきとう)だよ。絵(え)を見(み)て、思(おも)ったことを話(はな)してね。',
+ copy:'ヒントや質問(しつもん)と同(おな)じ文(ぶん)だから、適当(てきとう)になるよ。自分(じぶん)の言葉(ことば)で話(はな)してね。',
+ repeat:'前(まえ)と同(おな)じ答(こた)えだから、適当(てきとう)になるよ。他(ほか)に気付(きづ)いたことを話(はな)してね。'
+};
+function warnAnswer(kind){
+ log('careless_answer',kind);
+ const text=issueText[kind]+'このまま進(すす)むと、白(しろ)メダルになるよ。';
+ el('carelessText').innerHTML=written(text);
+ el('carelessHint').innerHTML=written('言(い)い直(なお)す');
+ el('carelessEnd').innerHTML=written('このまま進(すす)む');
+ el('carelessHint').onclick=()=>{el('careless').hidden=true;answers[step]=answerBox.value='';stop();syncNext();fitAnswer()};
+ el('carelessEnd').onclick=()=>{log('careless_send',kind);el('careless').hidden=true;chatRequest(true)};
+ el('careless').hidden=false;
+ speak(text);
+}
+function sceneCareless(){return !openedHints.size||chatTurns.some(t=>t.careless)}
+function chatRequest(accepted){
  if(chatPending||!hasAnswer()||finished||step>=24)return;
  const answer=answerBox.value.trim();
- const turn={role:chatName(chatRole),answer,prompt:questions[step]};
+ const issue=answerIssue(answer);
+ if(issue&&accepted!==true){warnAnswer(issue);return}
+ el('careless').hidden=true;
+ const turn={role:chatName(chatRole),answer,prompt:questions[step],careless:!!issue};
  if(!chatOn){
+   turn.id=turnID();
+   const row={id:turn.id,conversation_id:conversationID,previous_id:step?chatTurns[step-1].id:null,
+    sent_at:new Date().toISOString(),scene_no:index+1,scene_name:plainWords(titles[index]),level_no:level+1,
+    mode:inRole?'roles':'observe',turn_no:step+1,speaker:plainWords(turn.role),prompt:plainWords(turn.prompt),
+    user_text:answer.slice(0,1500),ai_reply:null,outcome:'practice',database:'local',careless:turn.careless};
+   archiveTurn(row);
+   queueRecord({...row,kind:'turn',at:row.sent_at});
    chatTurns.push(turn);
    answers.push('');
    questions.push('続(つづ)きも話(はな)せるよ。ここで終(お)わってもいいよ。');
@@ -1725,7 +1903,7 @@ function chatRequest(){
   const history=chatTurns.concat(turn).map(x=>({role:plainWords(x.role),answer:x.answer,prompt:plainWords(x.prompt)}));
  const id=turnID();
 
- const value={id,history,level,conversation_id:conversationID,previous_id:step?chatTurns[step-1].id:null,
+ const value={id,history,level,careless:turn.careless,conversation_id:conversationID,previous_id:step?chatTurns[step-1].id:null,
    scene_no:index+1,scene_name:plainWords(titles[index]),mode:inRole?'roles':'observe',scene:storySeen||intro.querySelector?.('details')?.open?plainWords('本人が開いた創作例：'+bank[index][8]):'創作例は未表示',
    seen:Array.from(openedHints).map(i=>plainWords(clues[i][0])).join('。')};
  stop();chatPending={id,turn,record:captureAnswer(value)};
@@ -1763,6 +1941,10 @@ function chatReview(accepted){
  if(!openedHints.size&&accepted!==true){
   log('careless_warning');
   el('carelessText').innerHTML=written(carelessText);
+  el('carelessHint').innerHTML=written('ヒントを見(み)る');
+  el('carelessEnd').innerHTML=written('このまま終(お)わる');
+  el('carelessHint').onclick=()=>{el('cue').click();syncNext()};
+  el('carelessEnd').onclick=()=>{log('careless_end');chatReview(true)};
   el('careless').hidden=false;el('wrapUp').hidden=true;
   speak(carelessText);
   return;
@@ -1780,19 +1962,16 @@ function chatReview(accepted){
 function initChat(){
  initArchive();
  el('wrapUp').onclick=()=>chatReview();
- el('carelessHint').onclick=()=>{el('cue').click();syncNext()};
- el('carelessEnd').onclick=()=>{log('careless_end');chatReview(true)};
  for(let i=0;i<3;i++)el('who'+i).onclick=()=>selectSpeaker(i);
  el('chatInfo').innerHTML=chatText(chatOn?'AIと対話(たいわ)　気付(きづ)いたことを話(はな)そう':'練習(れんしゅう)モード　AIは未接続(みせつぞく)です');
- if(!chatOn)return;
- el('chatNote').hidden=false;
- el('chatNote').textContent='保護者の方へ　回答文・会話・場面説明と教材の絵をOpenAIに送り、会話をこの端末と設定済みのDBに記録します。氏名・学校名などは入力しないでください。AIの見方も一つの可能性です。1場面24往復まで。';
- 
- 
  window.addEventListener('message',e=>{
-  if(e.source===parent&&e.data?.type==='streamlit:render')chatReceive(e.data.args?.result);
+  if(e.source===parent&&e.data?.type==='streamlit:render'){chatReceive(e.data.args?.result);syncReceive(e.data.args?.sync)}
  });
  parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*');
+ flushSoon(2500);
+ el('chatNote').hidden=false;
+ if(!chatOn){el('chatNote').textContent='保護者の方へ　話した内容を、この端末'+(syncOn?'と「みまもり」':'')+'に文字で記録します。音声は残しません。';return}
+ el('chatNote').textContent='保護者の方へ　回答文・会話・場面説明と教材の絵をOpenAIに送り、会話をこの端末と設定済みのDBに記録します。氏名・学校名などは入力しないでください。AIの見方も一つの可能性です。1場面24往復まで。';
 }
 
 function ask(){log('prompt',step);chatDraw()}
@@ -1805,7 +1984,7 @@ function explore(){
 el('reflect').onclick=()=>{step=0;ask()};
 answerBox.oninput=()=>{answers[step]=answerBox.value;syncNext();fitAnswer()};
 el('back').onclick=chatEdit;
-el('next').onclick=chatRequest;
+el('next').onclick=()=>chatRequest();
 el('again').onclick=()=>{pending=null;observed.clear();openedHints.clear();el('retry').hidden=true;step=0;answers.fill('');show('scene');el('observe').hidden=true;el('caption').innerHTML=written('');document.querySelectorAll('.seen').forEach(n=>n.classList.remove('seen'))};
 new ResizeObserver(()=>parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)+2},'*')).observe(document.querySelector('main'));
 
@@ -1964,6 +2143,7 @@ function home(){
   if(active&&chatOn)parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:{clear:true}},'*');
  }
  if(active&&!finished) log('exit');
+ flushSoon(1500);
  active=false;
  show('home');
  el('home').hidden=false;
@@ -2027,11 +2207,11 @@ function finish(){
  const doneMap=cmDone();doneMap[index]=Date.now();writeLocal('doutoku.done.v2',doneMap);
  complete();
  noteScene();
- if(!openedHints.size)careless=true;
+ if(sceneCareless())careless=true;
  if(turn===1&&careless){
   whites[level]++;
   writeLocal('doutoku.whites.v1',whites);
-  el('medal').innerHTML=written('⚪ ２問(もん)クリア。ヒントを見(み)ないで終(お)わった絵(え)があるから、白(しろ)メダルだよ。');
+  el('medal').innerHTML=written('⚪ ２問(もん)クリア。適当(てきとう)な所(ところ)があったから、白(しろ)メダルだよ。');
   log('medal','white');
  }else if(turn===1){
   medals[level]++;
@@ -2059,14 +2239,12 @@ initChat();home();
 
 </script></html>
 """.replace("__CONNECTION__", json.dumps(connection))
-page = page.replace("__NO_IMAGES__", json.dumps(not images)).replace("__CHAT_ON__",json.dumps(ai_enabled))
-_cm_tts = cm_tts_config(url, archive_token) if url == "https://keewulninyoeylgflshb.supabase.co" else None
-if ai_enabled:
-    page=_cm_cloud_tts_frontend(page_with_art(page,"../"))
-    version=hashlib.sha256(page.encode()).hexdigest()[:16]
-    folder=chat_assets(version,page)
-    widget=components.declare_component("doutoku_"+version,path=folder)
-    widget(key="doutoku_chat",default=None,on_change=handle_dialogue,result=st.session_state.get("chat_result"),cm_tts=_cm_tts)
-else:
-    page = _cm_cloud_tts_frontend(page_with_art(page, "component/"), _cm_tts)
-    components.html(page, height=800, scrolling=True)
+page = page.replace("__NO_IMAGES__", json.dumps(not images)).replace("__CHAT_ON__",json.dumps(ai_enabled)).replace("__SYNC_ON__",json.dumps(can_sync))
+_cm_tts = cm_tts_config(url, archive_token) if can_sync else None
+# 練習モードでも記録を保存できるように、AIの有無にかかわらず同じ部品で表示する。
+page=_cm_cloud_tts_frontend(page_with_art(page,"../"))
+version=hashlib.sha256(page.encode()).hexdigest()[:16]
+folder=chat_assets(version,page)
+widget=components.declare_component("doutoku_"+version,path=folder)
+widget(key="doutoku_chat",default=None,on_change=handle_dialogue,result=st.session_state.get("chat_result"),
+       sync=st.session_state.get("sync_result"),cm_tts=_cm_tts)
