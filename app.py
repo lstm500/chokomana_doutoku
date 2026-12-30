@@ -175,7 +175,8 @@ def sync_row(item):
     at=datetime.fromisoformat(item["at"].replace("Z","+00:00")).isoformat()
     if item["kind"]=="done":
         return "done",{"attempt_id":row_id,"scene_no":int(item["scene_no"]),"observed":int(item["observed"]),
-                       "completed_at":at,"conversation_id":conversation,"careless":item["careless"] is True}
+                       "completed_at":at,"conversation_id":conversation,"careless":item["careless"] is True,
+                       "seconds":max(0,min(3600,int(item["seconds"]))) if isinstance(item.get("seconds"),(int,float)) else None}
     previous=item.get("previous_id")
     return "turn",{"request_id":row_id,"conversation_id":conversation,
         "previous_id":str(uuid.UUID(previous)) if previous else None,"created_at":at,
@@ -626,7 +627,8 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 #chatRoles [aria-pressed=true]{background:#285042;color:white}
 #justSaid{overflow-wrap:anywhere;max-height:4.8em;overflow:auto;padding:5px 8px;background:#fff0cc;border-radius:8px;white-space:pre-wrap}
 #chatStatus{color:#73550e;font-size:16px}
-#wrapUp{background:#e0f0e5;color:#234734;min-height:44px;margin:6px 0;width:100%}
+#wrapUp{min-height:56px;margin:6px 0;width:100%;font-size:20px}
+#moreTalk{background:#eee8da;color:#24473a;min-height:46px;margin:0 0 6px;width:100%}
 #review p{padding:6px 9px;border-radius:10px;background:#eaf4ec}#review p:nth-child(even){background:#fff0cc}
 #chatHistory p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #ddd;padding:8px 0;line-height:1.65}
 #chatArchive{font-size:16px}#chatHistory summary{color:#285042;font-weight:bold}#chatArchive button{font-size:15px}
@@ -660,7 +662,7 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
 <section id="observe" hidden><p id="caption" aria-live="polite"></p><div class="actions"><button id="reflect">🎤 <ruby>話<rt>はな</rt></ruby>す</button><button id="skip"><ruby>他<rt>ほか</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></div><select id="pick" aria-label="絵（え）を選（えら）ぶ" style="font:inherit;padding:10px;max-width:100%"></select></section>
 <section id="dialog" hidden><p></p><div class="voiceRow"><div id="phase"></div><button id="cue" aria-expanded="false" aria-controls="cueText">ヒント</button><button id="mic">🎤 <ruby>話<rt>はな</rt></ruby>す</button></div><div hidden id="compare"></div><div id="justSaid" hidden></div><h2 id="prompt" aria-live="polite"></h2>
 <div id="cueText" hidden></div><div id="chatRoles" hidden><button id="who0"></button><button id="who1"></button><button id="who2"></button></div><small id="logIssue" hidden>端末に記録できません。画面を閉じる前にトップの会話ログを保存してください。</small><div id="chatStatus" role="status" hidden></div><textarea placeholder="🎤 はなすか、もじをいれてね" id="answer" rows="3" aria-label="答え（こたえ）"></textarea><small id="voice" role="status"></small>
-<div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div><button id="wrapUp" hidden>ここまでを<ruby>振<rt>ふ</rt></ruby>り<ruby>返<rt>かえ</rt></ruby>る</button><div id="careless" role="alert" hidden><p id="carelessText"></p><button id="carelessHint">ヒントを<ruby>見<rt>み</rt></ruby>る</button><button id="carelessEnd">このまま<ruby>終<rt>お</rt></ruby>わる</button></div></section>
+<div class="actions"><button id="back"><ruby>戻<rt>もど</rt></ruby>る</button><button id="next"><ruby>次<rt>つぎ</rt></ruby>へ</button></div><button id="wrapUp" hidden><ruby>終<rt>お</rt></ruby>わる</button><button id="moreTalk" hidden><ruby>続<rt>つづ</rt></ruby>けて<ruby>話<rt>はな</rt></ruby>す</button><div id="careless" role="alert" hidden><p id="carelessText"></p><button id="carelessHint">ヒントを<ruby>見<rt>み</rt></ruby>る</button><button id="carelessEnd">このまま<ruby>終<rt>お</rt></ruby>わる</button></div></section>
 <section id="done" hidden><p id="medal"></p><h2><ruby>今日<rt>きょう</rt></ruby>の<ruby>振り返<rt>ふりかえ</rt></ruby>り</h2><p id="review"></p><small id="status" role="status"></small><button hidden id="retry">もう<ruby>一度<rt>いちど</rt></ruby><ruby>保存<rt>ほぞん</rt></ruby></button><br><button id="again">もう<ruby>一度<rt>いちど</rt></ruby></button><button id="more"><ruby>次<rt>つぎ</rt></ruby>の<ruby>絵<rt>え</rt></ruby></button></section></main>
 <script>
 if(typeof Element!=='undefined'&&!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(...items){this.textContent="";this.append(...items)};
@@ -1537,7 +1539,7 @@ function syncStatus(ok){
 function complete() {
   if(syncOn||!connection){
    const id=turnID();
-   queueRecord({kind:'done',id,conversation_id:conversationID,at:new Date().toISOString(),scene_no:index+1,observed:openedHints.size,careless:sceneCareless()});
+   queueRecord({kind:'done',id,conversation_id:conversationID,at:new Date().toISOString(),scene_no:index+1,observed:openedHints.size,careless:sceneCareless(),seconds:sceneSeconds});
    if(!syncOn){el('status').innerHTML=written('れんしゅうモード（きろくなし）');return}
    pending={outbox:id};
    el('retry').hidden=true;
@@ -1581,9 +1583,13 @@ document.fonts?.ready.then(fitAnswer);
 let listening=null, retryTimer, stopTimer, recording=false, emptyEnds=0;
 let advanceAfterSpeech=false;
 function hasAnswer(){return /[\p{L}\p{N}]/u.test(answerBox.value)}
+// 1回を短くする（2026-12-31）：一言話したら「終わる」を大きく出す。入力欄は「続けて話す」を押した絵だけ、もう一度出す。
+let talkMore=false;
+function shortEnd(){return chatTurns.length>0&&!talkMore&&chatTurns.length<24}
 function syncNext(){
  el('next').disabled=advanceAfterSpeech||!hasAnswer()||!!chatPending;
  el('wrapUp').hidden=!chatTurns.length||hasAnswer()||!!chatPending||recording;
+ el('moreTalk').hidden=!shortEnd()||!!chatPending;
  if(el('wrapUp').hidden)el('careless').hidden=true;
 }
 function resetMic(){
@@ -1768,7 +1774,7 @@ function chatDraw(){
  }
  answerBox.value=answers[step]||'';
  chatStatus(step>=24?'ここまでの話(はなし)を振(ふ)り返(かえ)れるよ。':'');
- for(const id of ['mic','answer','next'])el(id).hidden=step>=24;
+ for(const id of ['mic','answer','next'])el(id).hidden=step>=24||shortEnd();
  fitAnswer();syncNext();speak(current);
 }
 const archiveKey='doutoku.turns.v1';
@@ -1897,7 +1903,7 @@ function chatRequest(accepted){
    queueRecord({...row,kind:'turn',at:row.sent_at});
    chatTurns.push(turn);
    answers.push('');
-   questions.push('続(つづ)きも話(はな)せるよ。ここで終(お)わってもいいよ。');
+   questions.push(talkMore?moreQuestion:'聞(き)かせてくれて、ありがとう。');
    chatDraw();return;
   }
   const history=chatTurns.concat(turn).map(x=>({role:plainWords(x.role),answer:x.answer,prompt:plainWords(x.prompt)}));
@@ -1925,6 +1931,15 @@ function chatReceive(result){
  answers.push('');questions.push(result.text);
  chatDraw();
 }
+const moreQuestion='他(ほか)に気付(きづ)いたことはある？';
+el('moreTalk').onclick=()=>{
+ if(chatPending||finished||!shortEnd())return;
+ talkMore=true;log('more_talk');
+ el('careless').hidden=true;
+ if(!chatOn){questions[step]=moreQuestion;chatDraw();return}
+ for(const id of ['mic','answer','next'])el(id).hidden=false;
+ fitAnswer();syncNext();
+};
 function chatEdit(){
  if(chatPending)return;
  if(!step){explore();return}
@@ -2001,6 +2016,16 @@ picker.onchange=()=>{
 };
 let index=0;
 
+// 問いは1枚に1つ。同じ絵が戻ってくるたびに一段深くする（2026-12-31）：見つける → 考える → 理由を付ける → 別の人から見る。
+function sceneCounts(){const v=readLocal('doutoku.count.v1',{});return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}
+function firstQuestion(){
+ const n=Number(sceneCounts()[index])||0,k=n%4,[,a,b]=bank[index];
+ const think='何(なに)が起(お)きていると思(おも)う？';
+ const base=k===0?'何(なに)を見(み)つけた？':k===1?think:k===2?think+'どこを見(み)て、そう思(おも)った？'
+  :inRole?'選(えら)んだ人(ひと)からは、何(なに)が見(み)える？':(Math.floor(n/4)%2?b:a)+'からは、何(なに)が見(み)える？';
+ log('question',k+1);
+ return (inRole?'なりたい人(ひと)を選(えら)んでね。':'')+base;
+}
 function openScene(nextIndex){
  if(!groups[level].numbers.includes(nextIndex+1)||(turn===1&&nextIndex===pair[0]))return;
  if(turn===0 && nextIndex===pair[1]) pair[1]=pair[0];
@@ -2017,8 +2042,8 @@ function openScene(nextIndex){
  const details=intro.querySelector?.('details');
  if(details)details.ontoggle=()=>{if(details.open)storySeen=true};
  inRole=mode==='rolesOnly'||(mode==='mixed'&&turn===1);
- cancelChat();chatTurns=[];chatRole=0;conversationID=turnID();
- questions=[inRole?'自分(じぶん)のままでも、絵(え)の中(なか)の人(ひと)になってもいいよ。':'どんなお話(はなし)でも、聞(き)かせてね。'];
+ cancelChat();chatTurns=[];chatRole=0;conversationID=turnID();talkMore=false;
+ questions=[firstQuestion()];
  answers=[''];
  clues=regions.map(([text,x,y])=>[text,Math.max(0,x-11),Math.max(0,y-11),Math.min(100,x+11)-Math.max(0,x-11),Math.min(100,y+11)-Math.max(0,y-11)]);
  draw();
@@ -2058,7 +2083,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushLogs()
 const logs=readLocal('doutoku.ui.v1',[]);
 const medals=readLocal('doutoku.medals.v1',[0,0,0]);
 const whites=readLocal('doutoku.whites.v1',[0,0,0]);
-let careless=false;
+let careless=false,sceneSeconds=0;
 let startTime=performance.now();
 function log(event,value=null){
  logs.push({at:new Date().toISOString(),event,value,scene:active?index+1:null,
@@ -2205,6 +2230,8 @@ function finish(){
  finished=true;
  log('finish',observed.size);
  const doneMap=cmDone();doneMap[index]=Date.now();writeLocal('doutoku.done.v2',doneMap);
+ const counts=sceneCounts();counts[index]=(Number(counts[index])||0)+1;writeLocal('doutoku.count.v1',counts);
+ sceneSeconds=Math.min(3600,Math.max(0,Math.round((performance.now()-startTime)/1000)));
  complete();
  noteScene();
  if(sceneCareless())careless=true;
