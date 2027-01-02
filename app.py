@@ -623,6 +623,9 @@ button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px sol
  #cue,#dialog #mic{flex-shrink:0}
 }
 
+#tabs{display:flex;gap:5px;margin:6px 0 10px;border-bottom:2px solid #285042}
+#tabs button{flex:1;margin:0;background:#fff;color:#285042;border:1px solid #b6c9bb;border-bottom:0;border-radius:12px 12px 0 0;padding:6px 0;font-size:17px;min-height:52px}
+#tabs button[aria-selected=true]{background:#285042;color:#fff;font-weight:bold}
 #chatInfo{font-size:16px;color:#285042;font-weight:bold}
 #chatNote{font-size:14px;line-height:1.6}
 #chatRoles{display:flex;gap:4px;margin:3px 0}
@@ -653,9 +656,10 @@ nav{flex-wrap:wrap}
 </style><main>
 <section id="home">
 <b>ちょこまな　<ruby>道徳<rt>どうとく</rt></ruby></b>
+<div id="tabs" role="tablist"><button role="tab" aria-selected="true" id="tabPicture"><ruby>絵<rt>え</rt></ruby>を<ruby>見<rt>み</rt></ruby>て<ruby>話<rt>はな</rt></ruby>そう</button><button role="tab" aria-selected="false" id="roomEntry">みんなでお<ruby>話<rt>はなし</rt></ruby></button></div>
 <h1><ruby>絵<rt>え</rt></ruby>を<ruby>見<rt>み</rt></ruby>て、<ruby>話<rt>はな</rt></ruby>そう</h1>
 <p>１<ruby>回<rt>かい</rt></ruby>２<ruby>問<rt>もん</rt></ruby>　<span id="count"></span></p>
-<div id="chatInfo"></div><div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div><button id="roomEntry" class="level" style="flex-direction:column;align-items:flex-start;text-align:start"><b>📰 みんなでお<ruby>話<rt>はなし</rt></ruby></b><span>ニュースを<ruby>聞<rt>き</rt></ruby>いて、なかまと<ruby>話<rt>はな</rt></ruby>そう</span></button><p hidden id="chatNote"></p>
+<div id="chatInfo"></div><div id="choices" role="group" aria-label="遊び方"><button id="mixed"></button><button id="watchOnly"></button><button id="rolesOnly"></button></div><div id="route" aria-live="polite"></div><div id="levels"></div><p hidden id="chatNote"></p>
 <details><summary>メダルのもらい<ruby>方<rt>かた</rt></ruby></summary>２つの<ruby>絵<rt>え</rt></ruby>で、ひとことずつでも、お<ruby>話<rt>はなし</rt></ruby>してふりかえると１<ruby>枚<rt>まい</rt></ruby>。ヒントを<ruby>見<rt>み</rt></ruby>ないで<ruby>終<rt>お</rt></ruby>わったり、<ruby>適当<rt>てきとう</rt></ruby>に<ruby>答<rt>こた</rt></ruby>えたりすると、<ruby>白<rt>しろ</rt></ruby>メダルになるよ。</details>
 <details id="parentTopics"><summary>保護者用・日々の気付き</summary>
 <p>お子さんが自分から話したことに印を付けられます。複数選択でき、もう一度押すと外れます。空欄でも構いません。</p>
@@ -2301,7 +2305,7 @@ el('skip').onclick=()=>{
  const other=cmFresh(groups[level].numbers.map(n=>n-1).filter(n=>!pair.includes(n)));
  openScene(other[Math.floor(Math.random()*other.length)]);
 };
-// みんなでお話（ニュース）の画面へ切り替える。切り替えは Streamlit 側で行う。
+// 「みんなでお話」のタブ：ニュースでお話する画面へ切り替える。切り替えは Streamlit 側で行う。
 el('roomEntry').onclick=()=>{el('roomEntry').disabled=true;speechSynthesis?.cancel();parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',dataType:'json',value:{view:'room',id:Date.now()}},'*')};
 initChat();home();
 
@@ -2958,13 +2962,13 @@ def illustrate_news(cards, previous, api_key):
             print(f"News illustration unavailable ({type(error).__name__})")
 
 ROOM_HTML = r'''<div class="oka-game" lang="ja">
-<header><div class="bar"><span class="brand">ちょこまな 道徳｜みんなでお話</span></div></header>
+<header><div class="bar"><span class="brand">ちょこまな 道徳</span></div></header>
 <main>
+<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="false" id="leave">絵を見て話そう</button><button type="button" role="tab" aria-selected="true" id="tab-room">みんなでお話</button></div>
 <div class="sound-settings"><label>音量 <input type="range" id="volume" min="0" max="100" value="100"><output id="volume-value">100%</output></label>
 <label>読み上げ速度 <select id="speed"><option value="1.25">速い</option><option value="1.1">やや速い</option><option selected value="1">普通</option><option value=".85">やや遅い</option><option value=".7">遅い</option></select></label></div>
 <nav class="controls" aria-label="あそびをえらぶ" style="margin-bottom:14px">
-<button type="button" id="leave">‹ 道徳のトップ</button>
-<button type="button" id="mode-room" aria-pressed="true">みんなでお話</button>
+<button type="button" id="mode-room" aria-pressed="true">ニュースでお話</button>
 <button type="button" id="mode-archive" aria-pressed="false" aria-controls="story-archive">過去のお話</button></nav>
 <section id="story-archive" class="procedure" hidden>
 <h2>過去のお話</h2><p id="archive-status" role="status"></p><div id="archive-list"></div>
@@ -3001,6 +3005,9 @@ ROOM_HTML = r'''<div class="oka-game" lang="ja">
 '''.replace("__ROOM_TURN_GUIDE__", ROOM_TURN_GUIDE)
 
 ROOM_CSS = r'''
+.tabs{display:flex;gap:5px;margin-bottom:14px;border-bottom:2px solid #285042}
+.tabs button{flex:1;min-height:52px;background:#fff;color:#285042;border:1px solid #b6c9bb;border-bottom:0;border-radius:12px 12px 0 0;font-size:17px}
+.tabs button[aria-selected=true]{background:#285042;color:#fff}
 #room{padding:clamp(14px,4vw,28px)}#room-topic,#room-text{font:inherit;max-width:100%;min-height:44px}#room-log{max-height:36vh;overflow:auto}#room-log p{margin:.4em 0}#room-kind{font-size:.85em}nav button[aria-pressed=true]{background:#1d4640;color:white}
 .room-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;gap:16px;margin-top:10px}
 .room-conversation{min-width:0}
@@ -4275,7 +4282,7 @@ $('mode-archive').onclick=()=>{
   room.archive.show();
 };
 $('mode-room').onclick=showRoom;
-// 絵を見て話す画面（道徳のトップ）へ戻る。切り替えは Streamlit 側で行う。
+// 「絵を見て話そう」のタブ：絵を見て話す画面へ戻る。切り替えは Streamlit 側で行う。
 $('leave').onclick=()=>{
   stopRead();room.stop();window.speechSynthesis?.cancel();
   $('leave').disabled=true;
